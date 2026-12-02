@@ -51,6 +51,10 @@ export interface DealKanbanColumn {
   opps: Opportunity[];
 }
 
+type BootLoader = 'leads' | 'opps' | 'accounts' | 'campaigns';
+
+const BOOT_DEDUPE_MS = 5000;
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
@@ -59,6 +63,7 @@ export interface DealKanbanColumn {
 export class AppComponent implements OnInit, OnDestroy {
   title = 'SugamFlow CRM';
   module: CrmModuleId = 'home';
+  private bootLoads: { at: number; covered: Set<BootLoader> } | null = null;
   private navSub: Subscription | null = null;
   view: 'list' | 'kanban' = 'kanban';
   /** Cached for template — getters that allocate each CD cycle freeze Chrome ("Page Unresponsive"). */
@@ -519,7 +524,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadFfEmbedConfig();
     if (this.auth.getAccessToken()) {
       this.refreshStatus();
-      this.reloadAll();
+      this.reloadAll(true);
     } else {
       this.showLogin = true;
       this.message = 'Sign in required — use Auth login (gateway rejects CRM APIs without JWT)';
@@ -674,21 +679,32 @@ export class AppComponent implements OnInit, OnDestroy {
       this.selectedOpp = null;
       this.selectedQuote = null;
     }
+    const covered = this.consumeBootLoads(fromClick);
     if (m === 'home') {
       this.loadMyDay();
     } else if (m === 'deals') {
-      this.loadOpportunities();
+      if (!covered.has('opps')) {
+        this.loadOpportunities();
+      }
     } else if (m === 'quotes') {
-      this.loadOpportunities();
+      if (!covered.has('opps')) {
+        this.loadOpportunities();
+      }
     } else if (m === 'insights') {
       this.loadInsights();
     } else if (m === 'accounts') {
-      this.loadAccounts();
+      if (!covered.has('accounts')) {
+        this.loadAccounts();
+      }
     } else if (m === 'campaigns') {
-      this.loadCampaigns();
+      if (!covered.has('campaigns')) {
+        this.loadCampaigns();
+      }
     } else if (m === 'integrations') {
       this.loadIntegrations();
-      this.loadCampaigns();
+      if (!covered.has('campaigns')) {
+        this.loadCampaigns();
+      }
     } else if (m === 'ops') {
       this.loadOps();
     } else if (m === 'cases') {
@@ -702,10 +718,14 @@ export class AppComponent implements OnInit, OnDestroy {
         this.loadLeadInsights();
       }
     } else if (m === 'leads') {
-      this.loadLeads();
+      if (!covered.has('leads')) {
+        this.loadLeads();
+      }
     } else if (m === 'consultancy') {
       this.loadConsultancy();
-      this.loadCampaigns();
+      if (!covered.has('campaigns')) {
+        this.loadCampaigns();
+      }
     }
   }
 
@@ -840,7 +860,7 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  reloadAll(): void {
+  reloadAll(fromBoot = false): void {
     if (!this.auth.getAccessToken()) {
       this.hasAuthToken = false;
       this.showLogin = true;
@@ -854,9 +874,25 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadCurrentWorkspace();
     this.loadOpportunities();
     this.loadAccounts();
+    const covered = new Set<BootLoader>(['leads', 'opps', 'accounts']);
     if (this.can('campaigns')) {
       this.loadCampaigns();
+      covered.add('campaigns');
     }
+    this.bootLoads = fromBoot ? { at: Date.now(), covered } : null;
+  }
+
+  /**
+   * The first route-driven module apply right after boot must not repeat the lists
+   * reloadAll() already requested. Later applies (clicks, back button) always load.
+   */
+  private consumeBootLoads(fromClick: boolean): Set<BootLoader> {
+    const boot = this.bootLoads;
+    this.bootLoads = null;
+    if (!boot || fromClick || Date.now() - boot.at > BOOT_DEDUPE_MS) {
+      return new Set<BootLoader>();
+    }
+    return boot.covered;
   }
 
   bootstrapWorkspace(): void {
