@@ -1,0 +1,34 @@
+<article class="panel public-csat" style="max-width: 32rem; margin: 2rem auto">
+  <h1>Rate your support experience</h1>
+  <p class="muted" *ngIf="loading">Loading survey…</p>
+  <p class="flash err" *ngIf="error">{{ error }}</p>
+
+  <ng-container *ngIf="!loading && !error">
+    <p *ngIf="subject"><strong>{{ subject }}</strong></p>
+
+    <ng-container *ngIf="thanks || alreadySubmitted; else csatForm">
+      <p class="flash ok">Thank you — your feedback helps us improve.</p>
+      <p class="muted" *ngIf="priorScore != null">You rated this case {{ priorScore }}/5.</p>
+    </ng-container>
+
+    <ng-template #csatForm>
+      <label>
+        Score (1–5)
+        <select [(ngModel)]="score" name="publicCsatScore">
+          <option [ngValue]="1">1 — Poor</option>
+          <option [ngValue]="2">2</option>
+          <option [ngValue]="3">3</option>
+          <option [ngValue]="4">4</option>
+          <option [ngValue]="5">5 — Excellent</option>
+        </select>
+      </label>
+      <label class="full">
+        Comments (optional)
+        <textarea rows="3" [(ngModel)]="comment" name="publicCsatComment" placeholder="What went well or could be better?"></textarea>
+      </label>
+      <button type="button" class="btn primary" [disabled]="submitting" (click)="submit()">
+        {{ submitting ? 'Submitting…' : 'Submit feedback' }}
+      </button>
+    </ng-template>
+  </ng-container>
+</article>

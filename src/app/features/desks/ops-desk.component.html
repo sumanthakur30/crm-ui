@@ -203,6 +203,24 @@
         </ul>
       </section>
     </div>
+    <section class="panel" style="margin-top: 1rem">
+      <h2>Calendar events</h2>
+      <p class="hint">List from GET /ops/calendar (meetings booked from lead drawer and ops).</p>
+      <div class="row wrap">
+        <label>From date <input type="date" [(ngModel)]="ui.opsCalendarFrom" name="opsCalFrom" /></label>
+        <button type="button" class="btn" (click)="ui.loadOpsCalendar()">Load</button>
+      </div>
+      <ul class="member-list">
+        <li *ngFor="let ev of ui.opsCalendarEvents">
+          <strong>{{ ev['title'] || 'Meeting' }}</strong>
+          <span class="badge">{{ ev['status'] || '—' }}</span>
+          <span class="muted">{{ ev['startsAt'] || '—' }}</span>
+          <span class="muted" *ngIf="ev['relatedType']">{{ ev['relatedType'] }} #{{ ev['relatedId'] }}</span>
+        </li>
+        <li *ngIf="!ui.opsCalendarEvents.length" class="muted">No calendar events for this filter.</li>
+      </ul>
+    </section>
+
     <div class="grid-3" style="margin-top: 1rem">
       <section class="panel">
         <h2>Reports + ACL</h2>
