@@ -10,8 +10,10 @@ import { InsightsDeskComponent } from './features/desks/insights-desk.component'
 import { LeadsDeskComponent } from './features/desks/leads-desk.component';
 import { OpsDeskComponent } from './features/desks/ops-desk.component';
 import { QuotesDeskComponent } from './features/desks/quotes-desk.component';
+import { PublicCsatComponent } from './features/public/public-csat.component';
 
 const routes: Routes = [
+  { path: 'survey/:token', component: PublicCsatComponent },
   { path: '', pathMatch: 'full', redirectTo: 'home' },
   { path: 'home', component: HomeDeskComponent },
   { path: 'leads', component: LeadsDeskComponent },

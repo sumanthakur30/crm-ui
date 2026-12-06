@@ -74,13 +74,13 @@
                   <input [(ngModel)]="ui.csatDraft[c.id].comment" [name]="'csatComment' + c.id" placeholder="CSAT comment" />
                   <button type="button" class="btn primary" (click)="ui.submitCsat(c)">Save CSAT</button>
                 </div>
-                <div class="row wrap" *ngIf="c.csatPublicPath" style="margin-top: 0.35rem">
+                <div class="row wrap" *ngIf="c.csatPublicToken" style="margin-top: 0.35rem">
                   <input
                     class="full"
                     readonly
-                    [value]="c.csatPublicPath"
+                    [value]="ui.csatSurveyUrl(c)"
                     [name]="'csatLink' + c.id"
-                    [title]="c.csatPublicPath"
+                    [title]="ui.csatSurveyUrl(c)"
                   />
                   <button type="button" class="btn" (click)="ui.copyCsatPublicLink(c)">Copy survey link</button>
                 </div>

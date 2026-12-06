@@ -21,7 +21,15 @@
       >
         Quotes
       </a>
-      <a routerLink="/insights" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'insights'">Insights</a>
+      <a
+        *ngIf="ui.can('insights')"
+        routerLink="/insights"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'insights'"
+      >
+        Insights
+      </a>
       <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">Accounts</a>
       <a
         *ngIf="ui.can('campaigns')"
@@ -32,7 +40,15 @@
       >
         Campaigns
       </a>
-      <a routerLink="/ops" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'ops'">Ops</a>
+      <a
+        *ngIf="ui.can('ops')"
+        routerLink="/ops"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'ops'"
+      >
+        Ops
+      </a>
       <a
         *ngIf="ui.can('cases')"
         routerLink="/cases"
@@ -57,7 +73,7 @@
     {{ ws.name }} · template {{ ws.templateCode || '—' }} · {{ ui.totalLeads }} leads · {{ ui.totalOpps }} deals
     <span *ngIf="ui.entitlements as ent"> · plan checks {{ ent.checksEnabled ? 'on' : 'off' }} </span>
   </p>
-  <p class="flash err" *ngIf="ui.entitlements?.checksEnabled && (!ui.can('quotes') || !ui.can('campaigns') || !ui.can('ai') || !ui.can('cases'))">
+  <p class="flash err" *ngIf="ui.entitlements?.checksEnabled && (!ui.can('quotes') || !ui.can('campaigns') || !ui.can('ai') || !ui.can('cases') || !ui.can('ops') || !ui.can('insights'))">
     Some modules are locked by subscription — upgrade in Super Admin → Platform Subscription.
   </p>
 </section>

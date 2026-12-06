@@ -13,6 +13,9 @@ export class TenantInterceptor implements HttpInterceptor {
   constructor(private readonly tenant: TenantService) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
+    if (req.url.includes('/api/v1/crm/public/')) {
+      return next.handle(req);
+    }
     const tenantId = this.tenant.tenantId;
     if (!tenantId || !req.url.includes('/api/')) {
       return next.handle(req);

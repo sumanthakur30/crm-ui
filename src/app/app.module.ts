@@ -20,6 +20,7 @@ import { CampaignsDeskComponent } from './features/desks/campaigns-desk.componen
 import { CasesDeskComponent } from './features/desks/cases-desk.component';
 import { OpsDeskComponent } from './features/desks/ops-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
+import { PublicCsatComponent } from './features/public/public-csat.component';
 
 @NgModule({
   declarations: [
@@ -37,6 +38,7 @@ import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.compon
     CasesDeskComponent,
     OpsDeskComponent,
     EnterpriseDeskComponent,
+    PublicCsatComponent,
   ],
   imports: [BrowserModule, AppRoutingModule, HttpClientModule, FormsModule],
   providers: [

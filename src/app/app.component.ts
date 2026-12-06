@@ -3,6 +3,8 @@ import { CrmUiChangeService } from './core/crm-ui-change.service';
 import { CRM_UI } from './core/crm-ui.token';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { NavigationEnd } from '@angular/router';
+import { filter } from 'rxjs/operators';
 import { CrmApiService } from './core/crm-api.service';
 import {
   emptyLeadProfile,
@@ -57,6 +59,9 @@ export class AppComponent implements OnInit, OnDestroy {
   title = 'SugamFlow CRM';
   module: CrmModuleId = 'home';
   private navSub: Subscription | null = null;
+  private routeSub: Subscription | null = null;
+  /** Hide CRM chrome on token CSAT survey route. */
+  surveyActive = false;
   view: 'list' | 'kanban' = 'kanban';
   /** Cached for template — getters that allocate each CD cycle freeze Chrome ("Page Unresponsive"). */
   kanbanColumns: LeadKanbanColumn[] = [];
@@ -312,6 +317,10 @@ export class AppComponent implements OnInit, OnDestroy {
   catalogTags: CrmTag[] = [];
   leadTags: CrmTag[] = [];
   tagToAssign: number | null = null;
+  tagCreateForm = { code: '', name: '', color: '#2980b9' };
+  leadCalls: Array<Record<string, unknown>> = [];
+  opsCalendarEvents: Array<Record<string, unknown>> = [];
+  opsCalendarFrom = '';
   leadAttachments: CrmAttachment[] = [];
   attachmentDraft = { fileName: '', storageUrl: '', note: '' };
 
@@ -439,6 +448,10 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.updateSurveyRoute(this.router.url);
+    this.routeSub = this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe((e) => this.updateSurveyRoute(e.urlAfterRedirects));
     this.navSub = this.nav.module$.subscribe((m) => {
       if (this.module !== m) {
         this.applyModule(m, false);
@@ -465,6 +478,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.navSub?.unsubscribe();
+    this.routeSub?.unsubscribe();
+  }
+
+  private updateSurveyRoute(url: string): void {
+    this.surveyActive = url.startsWith('/survey/');
   }
 
   promptInstall(): void {
@@ -477,6 +495,28 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   /** Module gate — true when checks are off or the flag is enabled. */
+  private moduleGateKey(m: CrmModuleId): keyof NonNullable<EntitlementsSnapshot['modules']> | null {
+    if (m === 'quotes') {
+      return 'quotes';
+    }
+    if (m === 'campaigns') {
+      return 'campaigns';
+    }
+    if (m === 'enterprise') {
+      return 'ai';
+    }
+    if (m === 'ops') {
+      return 'ops';
+    }
+    if (m === 'insights') {
+      return 'insights';
+    }
+    if (m === 'cases') {
+      return 'cases';
+    }
+    return null;
+  }
+
   can(module: keyof NonNullable<EntitlementsSnapshot['modules']>): boolean {
     if (!this.entitlements) {
       return true;
@@ -554,18 +594,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   setModule(m: CrmModuleId): void {
-    const gateKey =
-      m === 'quotes'
-        ? 'quotes'
-        : m === 'campaigns'
-          ? 'campaigns'
-          : m === 'enterprise'
-            ? 'ai'
-            : m === 'ops'
-              ? 'ops'
-              : m === 'cases'
-                ? 'cases'
-                : null;
+    const gateKey = this.moduleGateKey(m);
     if (gateKey && !this.can(gateKey)) {
       this.error = this.upgradeHint(m);
       return;
@@ -575,18 +604,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private applyModule(m: CrmModuleId, fromClick: boolean): void {
-    const gateKey =
-      m === 'quotes'
-        ? 'quotes'
-        : m === 'campaigns'
-          ? 'campaigns'
-          : m === 'enterprise'
-            ? 'ai'
-            : m === 'ops'
-              ? 'ops'
-              : m === 'cases'
-                ? 'cases'
-                : null;
+    const gateKey = this.moduleGateKey(m);
     if (gateKey && !this.can(gateKey)) {
       if (!fromClick) {
         void this.router.navigate(['/home']);
@@ -1846,6 +1864,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadQualificationSchemas();
     }
     this.loadTimeline(lead.id);
+    this.loadLeadCalls(lead.id);
     this.loadLeadInsights();
     this.loadLeadHygiene(lead.id);
     this.loadOfflineNote(lead.id);
@@ -2725,6 +2744,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadSequences();
       this.loadSequenceEnrollments();
     }
+    this.loadOpsCalendar();
     this.api.meters().subscribe({
       next: (m) => {
         this.meters = m;
@@ -2732,6 +2752,15 @@ export class AppComponent implements OnInit, OnDestroy {
         this.seatsDraft = Number(seats?.['used'] ?? 0);
       },
       error: () => (this.meters = null),
+    });
+  }
+
+  loadOpsCalendar(): void {
+    const from = this.opsCalendarFrom.trim();
+    const fromIso = from ? new Date(`${from}T00:00:00`).toISOString() : undefined;
+    this.api.listOpsCalendar(fromIso).subscribe({
+      next: (rows) => (this.opsCalendarEvents = rows || []),
+      error: () => (this.opsCalendarEvents = []),
     });
   }
 
@@ -2863,12 +2892,19 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  csatSurveyUrl(c: CrmCase): string {
+    const token = c.csatPublicToken;
+    if (!token) {
+      return '';
+    }
+    return `${window.location.origin}/survey/${token}`;
+  }
+
   copyCsatPublicLink(c: CrmCase): void {
-    const path = c.csatPublicPath;
-    if (!path) {
+    const text = this.csatSurveyUrl(c);
+    if (!text) {
       return;
     }
-    const text = path.startsWith('http') ? path : `${window.location.origin}${path}`;
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).then(
         () => {
@@ -3015,10 +3051,43 @@ export class AppComponent implements OnInit, OnDestroy {
         next: () => {
           this.message = 'Call logged (+score if connected)';
           this.loadTimeline(this.selectedLead!.id);
+          this.loadLeadCalls(this.selectedLead!.id);
           this.loadLeads();
         },
         error: (err) => this.setError(err, 'Call log failed'),
       });
+  }
+
+  loadLeadCalls(leadId: number): void {
+    this.api.listCallsByLead(leadId).subscribe({
+      next: (rows) => (this.leadCalls = rows || []),
+      error: () => (this.leadCalls = []),
+    });
+  }
+
+  deleteSelectedLead(): void {
+    if (!this.selectedLead) {
+      return;
+    }
+    const lead = this.selectedLead;
+    const label = lead.title || lead.displayName || `#${lead.id}`;
+    if (!confirm(`Delete lead "${label}"? This cannot be undone.`)) {
+      return;
+    }
+    this.busy = true;
+    this.api.deleteLead(lead.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.closeLead();
+        this.loadLeads();
+        this.message = `Lead #${lead.id} deleted`;
+        this.error = '';
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete lead failed');
+      },
+    });
   }
 
   clickToDialSelected(): void {
@@ -3974,6 +4043,58 @@ export class AppComponent implements OnInit, OnDestroy {
         this.message = 'Tag assigned';
       },
       error: (err) => this.setError(err, 'Tag assign failed'),
+    });
+  }
+
+  createCatalogTag(): void {
+    const code = this.tagCreateForm.code.trim();
+    const name = this.tagCreateForm.name.trim();
+    if (!code || !name) {
+      this.error = 'Tag code and name are required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createTag({
+        code,
+        name,
+        color: this.tagCreateForm.color.trim() || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.tagCreateForm = { code: '', name: '', color: this.tagCreateForm.color || '#2980b9' };
+          this.message = 'Tag created';
+          this.error = '';
+          this.api.listTags().subscribe({
+            next: (t) => (this.catalogTags = t || []),
+            error: () => (this.catalogTags = []),
+          });
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create tag failed');
+        },
+      });
+  }
+
+  deleteCatalogTag(tag: CrmTag): void {
+    if (!confirm(`Delete tag "${tag.name}" (${tag.code})? Existing assignments stay until removed.`)) {
+      return;
+    }
+    this.api.deleteTag(tag.id).subscribe({
+      next: () => {
+        this.message = `Tag ${tag.code} deleted`;
+        if (this.selectedLead) {
+          this.loadLeadHygiene(this.selectedLead.id);
+        } else {
+          this.api.listTags().subscribe({
+            next: (t) => (this.catalogTags = t || []),
+            error: () => (this.catalogTags = []),
+          });
+        }
+      },
+      error: (err) => this.setError(err, 'Delete tag failed'),
     });
   }
 

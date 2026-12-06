@@ -86,6 +86,10 @@ export class CrmApiService {
     return this.http.put<Lead>(`${this.base}/leads/${id}`, body);
   }
 
+  deleteLead(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/leads/${id}`);
+  }
+
   moveStage(leadId: number, stageId: number): Observable<Lead> {
     return this.http.post<Lead>(`${this.base}/leads/${leadId}/stage/${stageId}`, {});
   }
@@ -377,6 +381,10 @@ export class CrmApiService {
     return this.http.post<CrmTag>(`${this.base}/tags`, body);
   }
 
+  deleteTag(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/tags/${id}`);
+  }
+
   listObjectTags(objectType: string, objectId: number): Observable<CrmTag[]> {
     return this.http.get<CrmTag[]>(`${this.base}/tags/assignments/${objectType}/${objectId}`);
   }
@@ -504,6 +512,18 @@ export class CrmApiService {
 
   logCall(body: Record<string, unknown>): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/ops/calls`, body);
+  }
+
+  listCallsByLead(leadId: number): Observable<Array<Record<string, unknown>>> {
+    return this.http.get<Array<Record<string, unknown>>>(`${this.base}/ops/calls/by-lead/${leadId}`);
+  }
+
+  listOpsCalendar(from?: string): Observable<Array<Record<string, unknown>>> {
+    let params = new HttpParams();
+    if (from?.trim()) {
+      params = params.set('from', from.trim());
+    }
+    return this.http.get<Array<Record<string, unknown>>>(`${this.base}/ops/calendar`, { params });
   }
 
   createCalendar(body: Record<string, unknown>): Observable<Record<string, unknown>> {
@@ -751,6 +771,14 @@ export class CrmApiService {
 
   submitCaseCsat(id: number, body: { score: number; comment?: string }): Observable<CrmCase> {
     return this.http.post<CrmCase>(`${this.base}/cases/${id}/csat`, body);
+  }
+
+  getPublicCsatSurvey(token: string): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/public/cases/${token}`);
+  }
+
+  submitPublicCsat(token: string, body: { score: number; comment?: string }): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/public/cases/${token}/csat`, body);
   }
 
   clickToDial(body: {
