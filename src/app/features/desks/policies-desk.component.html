@@ -1,0 +1,109 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Create policy</h2>
+    <p class="hint">Insurance policy book — gated by FEATURE_CRM_INSURANCE. Does not replace retail lead convert.</p>
+    <form class="form" (ngSubmit)="ui.createPolicy()">
+      <label>
+        Account id *
+        <input type="number" required [(ngModel)]="ui.policyForm.accountId" name="polAcct" />
+      </label>
+      <label>Policy number <input [(ngModel)]="ui.policyForm.policyNumber" name="polNum" /></label>
+      <div class="row wrap">
+        <label>Product type <input [(ngModel)]="ui.policyForm.productType" name="polProd" placeholder="MOTOR" /></label>
+        <label>Insurer <input [(ngModel)]="ui.policyForm.insurerCode" name="polIns" placeholder="HDFC" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Premium <input type="number" [(ngModel)]="ui.policyForm.premiumAmount" name="polPrem" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.policyForm.premiumFrequency" name="polFreq">
+            <option value="YEARLY">YEARLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="MONTHLY">MONTHLY</option>
+          </select>
+        </label>
+      </div>
+      <div class="row wrap">
+        <label>Start <input type="date" [(ngModel)]="ui.policyForm.startDate" name="polStart" /></label>
+        <label>End / renewal <input type="date" [(ngModel)]="ui.policyForm.endDate" name="polEnd" /></label>
+      </div>
+      <label>Owner user id <input [(ngModel)]="ui.policyForm.ownerUserId" name="polOwner" /></label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save draft</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Filters</h2>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.policyFilterStatus" name="polStatus" (ngModelChange)="ui.loadPolicies()">
+        <option value="">All statuses</option>
+        <option value="DRAFT">DRAFT</option>
+        <option value="ACTIVE">ACTIVE</option>
+        <option value="LAPSED">LAPSED</option>
+        <option value="CANCELLED">CANCELLED</option>
+        <option value="EXPIRED">EXPIRED</option>
+        <option value="RENEWED">RENEWED</option>
+      </select>
+      <select [(ngModel)]="ui.policyFilterRenewalWindow" name="polWin" (ngModelChange)="ui.loadPolicies()">
+        <option value="">All renewals</option>
+        <option value="DUE">DUE</option>
+        <option value="UPCOMING">UPCOMING</option>
+        <option value="PAST_DUE">PAST_DUE</option>
+      </select>
+      <input [(ngModel)]="ui.policyFilterQ" name="polQ" placeholder="Search #" (keyup.enter)="ui.loadPolicies()" />
+      <button type="button" class="btn" (click)="ui.loadPolicies()">Refresh</button>
+    </div>
+    <p class="hint" *ngIf="ui.insuranceSummary as sum">
+      Active policies {{ sum.policies?.['active'] ?? '—' }} · premium active
+      {{ sum.policies?.['premiumActive'] ?? '—' }}
+    </p>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Policies</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Number</th>
+          <th>Account</th>
+          <th>Product</th>
+          <th>Status</th>
+          <th>Premium</th>
+          <th>Next renewal</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of ui.policies; trackBy: ui.trackById">
+          <td>{{ p.id }}</td>
+          <td>{{ p.policyNumber || '—' }}</td>
+          <td>#{{ p.accountId }}</td>
+          <td>{{ p.productType || '—' }} · {{ p.insurerCode || '—' }}</td>
+          <td><span class="badge">{{ p.status }}</span></td>
+          <td>{{ p.premiumAmount ?? '—' }} {{ p.currency || '' }}</td>
+          <td class="muted">{{ p.nextRenewalDate || p.endDate || '—' }}</td>
+          <td>
+            <div class="row wrap">
+              <button
+                type="button"
+                class="btn primary"
+                *ngIf="p.status === 'DRAFT' || p.status === 'EXPIRED' || p.status === 'LAPSED'"
+                (click)="ui.activatePolicy(p)"
+              >
+                Activate
+              </button>
+              <button type="button" class="btn" (click)="ui.ensureRenewalForPolicy(p)">Ensure renewal</button>
+              <button type="button" class="btn ghost" (click)="ui.deletePolicy(p)">Delete</button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.policies.length">
+          <td colspan="8" class="muted">No policies yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

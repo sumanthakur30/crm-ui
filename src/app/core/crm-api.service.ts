@@ -8,11 +8,17 @@ import {
   CrmAccount,
   CrmAttachment,
   CrmCase,
+  CrmCommissionEntry,
+  CrmCommissionRule,
   CrmContact,
+  CrmPolicy,
+  CrmPolicyRenewal,
+  CrmRenewalBoard,
   CrmTag,
   EntitlementsSnapshot,
   FieldForceEmbedConfig,
   ImportResult,
+  InsuranceSummary,
   Lead,
   LeadUpsert,
   Opportunity,
@@ -788,5 +794,127 @@ export class CrmApiService {
     caseId?: number | null;
   }): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/cti/click-to-dial`, body);
+  }
+
+  // —— Insurance (FEATURE_CRM_INSURANCE) ——
+  listPolicies(opts?: {
+    status?: string;
+    accountId?: number;
+    renewalWindow?: string;
+    q?: string;
+  }): Observable<CrmPolicy[]> {
+    let params = new HttpParams();
+    if (opts?.status?.trim()) {
+      params = params.set('status', opts.status.trim());
+    }
+    if (opts?.accountId != null) {
+      params = params.set('accountId', opts.accountId);
+    }
+    if (opts?.renewalWindow?.trim()) {
+      params = params.set('renewalWindow', opts.renewalWindow.trim());
+    }
+    if (opts?.q?.trim()) {
+      params = params.set('q', opts.q.trim());
+    }
+    return this.http.get<CrmPolicy[]>(`${this.base}/policies`, { params });
+  }
+
+  getPolicy(id: number): Observable<CrmPolicy> {
+    return this.http.get<CrmPolicy>(`${this.base}/policies/${id}`);
+  }
+
+  createPolicy(body: Record<string, unknown>): Observable<CrmPolicy> {
+    return this.http.post<CrmPolicy>(`${this.base}/policies`, body);
+  }
+
+  updatePolicy(id: number, body: Record<string, unknown>): Observable<CrmPolicy> {
+    return this.http.patch<CrmPolicy>(`${this.base}/policies/${id}`, body);
+  }
+
+  activatePolicy(id: number): Observable<CrmPolicy> {
+    return this.http.post<CrmPolicy>(`${this.base}/policies/${id}/activate`, {});
+  }
+
+  deletePolicy(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/policies/${id}`);
+  }
+
+  ensurePolicyRenewal(policyId: number): Observable<CrmPolicyRenewal> {
+    return this.http.post<CrmPolicyRenewal>(`${this.base}/policies/${policyId}/ensure-renewal`, {});
+  }
+
+  listPolicyRenewals(opts?: {
+    status?: string;
+    policyId?: number;
+    openOnly?: boolean;
+  }): Observable<CrmPolicyRenewal[]> {
+    let params = new HttpParams();
+    if (opts?.status?.trim()) {
+      params = params.set('status', opts.status.trim());
+    }
+    if (opts?.policyId != null) {
+      params = params.set('policyId', opts.policyId);
+    }
+    if (opts?.openOnly != null) {
+      params = params.set('openOnly', String(opts.openOnly));
+    }
+    return this.http.get<CrmPolicyRenewal[]>(`${this.base}/policy-renewals`, { params });
+  }
+
+  renewalBoard(): Observable<CrmRenewalBoard> {
+    return this.http.get<CrmRenewalBoard>(`${this.base}/policy-renewals/board`);
+  }
+
+  createPolicyRenewal(body: Record<string, unknown>): Observable<CrmPolicyRenewal> {
+    return this.http.post<CrmPolicyRenewal>(`${this.base}/policy-renewals`, body);
+  }
+
+  completePolicyRenewal(
+    id: number,
+    body: { outcome: 'RENEWED' | 'LAPSED' | string; renewedPolicyId?: number | null }
+  ): Observable<CrmPolicyRenewal> {
+    return this.http.post<CrmPolicyRenewal>(`${this.base}/policy-renewals/${id}/complete`, body);
+  }
+
+  listCommissionRules(): Observable<CrmCommissionRule[]> {
+    return this.http.get<CrmCommissionRule[]>(`${this.base}/commission-rules`);
+  }
+
+  createCommissionRule(body: Record<string, unknown>): Observable<CrmCommissionRule> {
+    return this.http.post<CrmCommissionRule>(`${this.base}/commission-rules`, body);
+  }
+
+  updateCommissionRule(id: number, body: Record<string, unknown>): Observable<CrmCommissionRule> {
+    return this.http.patch<CrmCommissionRule>(`${this.base}/commission-rules/${id}`, body);
+  }
+
+  deleteCommissionRule(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/commission-rules/${id}`);
+  }
+
+  listCommissionEntries(opts?: {
+    status?: string;
+    agentUserId?: string;
+    policyId?: number;
+  }): Observable<CrmCommissionEntry[]> {
+    let params = new HttpParams();
+    if (opts?.status?.trim()) {
+      params = params.set('status', opts.status.trim());
+    }
+    if (opts?.agentUserId?.trim()) {
+      params = params.set('agentUserId', opts.agentUserId.trim());
+    }
+    if (opts?.policyId != null) {
+      params = params.set('policyId', opts.policyId);
+    }
+    return this.http.get<CrmCommissionEntry[]>(`${this.base}/commission-entries`, { params });
+  }
+
+  markCommissionPaid(id: number, body: Record<string, unknown> = {}): Observable<CrmCommissionEntry> {
+    return this.http.post<CrmCommissionEntry>(`${this.base}/commission-entries/${id}/mark-paid`, body);
+  }
+
+  insuranceSummary(): Observable<InsuranceSummary> {
+    return this.http.get<InsuranceSummary>(`${this.base}/analytics/insurance-summary`);
   }
 }

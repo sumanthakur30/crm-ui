@@ -1,0 +1,65 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Create renewal</h2>
+    <p class="hint">One open renewal per policy. Completing marks RENEWED or LAPSED.</p>
+    <form class="form" (ngSubmit)="ui.createRenewal()">
+      <label>
+        Policy id *
+        <input type="number" required [(ngModel)]="ui.renewalForm.policyId" name="renPol" />
+      </label>
+      <label>Due date * <input type="date" required [(ngModel)]="ui.renewalForm.dueDate" name="renDue" /></label>
+      <label>Assigned to <input [(ngModel)]="ui.renewalForm.assignedTo" name="renAsg" /></label>
+      <label class="row">
+        <input type="checkbox" [(ngModel)]="ui.renewalForm.createTask" name="renTask" />
+        Create due task
+      </label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Create</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Board</h2>
+    <button type="button" class="btn" (click)="ui.loadRenewals()">Refresh board</button>
+    <dl class="meta" *ngIf="ui.renewalBoard as board" style="margin-top: 0.75rem">
+      <div><dt>Overdue</dt><dd>{{ board.counts?.overdue ?? 0 }}</dd></div>
+      <div><dt>Due</dt><dd>{{ board.counts?.due ?? 0 }}</dd></div>
+      <div><dt>Upcoming</dt><dd>{{ board.counts?.upcoming ?? 0 }}</dd></div>
+      <div><dt>As of</dt><dd>{{ board.asOf || '—' }}</dd></div>
+    </dl>
+  </section>
+</div>
+
+<section class="panel" *ngFor="let bucket of ui.renewalBuckets">
+  <h2>{{ bucket.label }} ({{ bucket.rows.length }})</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Policy</th>
+          <th>Due</th>
+          <th>Status</th>
+          <th>Assignee</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of bucket.rows; trackBy: ui.trackById">
+          <td>{{ r.id }}</td>
+          <td>#{{ r.policyId }}</td>
+          <td>{{ r.dueDate }}</td>
+          <td><span class="badge">{{ r.status }}</span></td>
+          <td class="muted">{{ r.assignedTo || '—' }}</td>
+          <td>
+            <div class="row wrap">
+              <button type="button" class="btn primary" (click)="ui.completeRenewal(r, 'RENEWED')">Renewed</button>
+              <button type="button" class="btn" (click)="ui.completeRenewal(r, 'LAPSED')">Lapsed</button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="!bucket.rows.length">
+          <td colspan="6" class="muted">None.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

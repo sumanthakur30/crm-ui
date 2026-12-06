@@ -59,6 +59,33 @@
         Cases
       </a>
       <a
+        *ngIf="ui.can('policies')"
+        routerLink="/policies"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'policies'"
+      >
+        Policies
+      </a>
+      <a
+        *ngIf="ui.can('renewals')"
+        routerLink="/renewals"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'renewals'"
+      >
+        Renewals
+      </a>
+      <a
+        *ngIf="ui.can('commission')"
+        routerLink="/commission"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'commission'"
+      >
+        Commission
+      </a>
+      <a
         *ngIf="ui.can('ai')"
         routerLink="/enterprise"
         routerLinkActive="primary"
@@ -73,7 +100,7 @@
     {{ ws.name }} · template {{ ws.templateCode || '—' }} · {{ ui.totalLeads }} leads · {{ ui.totalOpps }} deals
     <span *ngIf="ui.entitlements as ent"> · plan checks {{ ent.checksEnabled ? 'on' : 'off' }} </span>
   </p>
-  <p class="flash err" *ngIf="ui.entitlements?.checksEnabled && (!ui.can('quotes') || !ui.can('campaigns') || !ui.can('ai') || !ui.can('cases') || !ui.can('ops') || !ui.can('insights'))">
+  <p class="flash err" *ngIf="ui.entitlements?.checksEnabled && (!ui.can('quotes') || !ui.can('campaigns') || !ui.can('ai') || !ui.can('cases') || !ui.can('ops') || !ui.can('insights') || !ui.can('policies'))">
     Some modules are locked by subscription — upgrade in Super Admin → Platform Subscription.
   </p>
 </section>
