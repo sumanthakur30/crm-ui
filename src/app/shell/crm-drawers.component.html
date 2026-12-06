@@ -576,7 +576,22 @@
       <div><dt>Contacts</dt><dd>{{ ui.accountSummaryRows('contacts').length || ui.contacts.length }}</dd></div>
       <div><dt>Linked leads</dt><dd>{{ ui.accountSummaryRows('leads').length }}</dd></div>
       <div><dt>Opportunities</dt><dd>{{ ui.accountSummaryRows('opportunities').length }}</dd></div>
+      <div *ngIf="ui.can('policies')"><dt>Policies</dt><dd>{{ ui.accountPolicies.length }}</dd></div>
     </dl>
+
+    <section *ngIf="ui.can('policies')">
+      <h3>Policies</h3>
+      <ul class="member-list">
+        <li *ngFor="let p of ui.accountPolicies">
+          <strong>#{{ p.id }}</strong>
+          <span class="muted">{{ p.policyNumber || '—' }} · {{ p.status }} · {{ p.nextRenewalDate || p.endDate || 'no renewal' }}</span>
+        </li>
+        <li *ngIf="!ui.accountPolicies.length" class="muted">No policies on this account.</li>
+      </ul>
+      <button type="button" class="btn" (click)="ui.policyForm.accountId = acct.id; ui.setModule('policies')">
+        Open policies desk
+      </button>
+    </section>
 
     <section>
       <h3>Linked leads</h3>

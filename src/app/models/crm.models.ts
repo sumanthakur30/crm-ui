@@ -176,6 +176,9 @@ export interface EntitlementsSnapshot {
     automation?: boolean;
     ops?: boolean;
     cases?: boolean;
+    policies?: boolean;
+    renewals?: boolean;
+    commission?: boolean;
   };
 }
 
@@ -396,5 +399,92 @@ export interface FieldForceEmbedConfig {
   enabled: boolean;
   visitUrlTemplate: string;
   openInNewTab: boolean;
+}
+
+/** Insurance policy book (FEATURE_CRM_INSURANCE). */
+export interface CrmPolicy {
+  id: number;
+  accountId: number;
+  contactId?: number | null;
+  leadId?: number | null;
+  opportunityId?: number | null;
+  policyNumber?: string | null;
+  insurerCode?: string | null;
+  productType?: string | null;
+  status: string;
+  premiumAmount?: number | null;
+  sumInsured?: number | null;
+  currency?: string;
+  premiumFrequency?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  nextRenewalDate?: string | null;
+  ownerUserId?: string | null;
+  attributes?: Record<string, unknown>;
+  externalRefs?: Record<string, unknown>;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CrmPolicyRenewal {
+  id: number;
+  policyId: number;
+  dueDate: string;
+  status: string;
+  reminderOffsets?: number[];
+  assignedTo?: string | null;
+  renewedPolicyId?: number | null;
+  attributes?: Record<string, unknown>;
+  completedAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CrmRenewalBoard {
+  asOf?: string;
+  counts?: {
+    overdue?: number;
+    due?: number;
+    upcoming?: number;
+    open?: number;
+  };
+  overdue?: CrmPolicyRenewal[];
+  due?: CrmPolicyRenewal[];
+  upcoming?: CrmPolicyRenewal[];
+}
+
+export interface CrmCommissionRule {
+  id: number;
+  productType?: string | null;
+  insurerCode?: string | null;
+  agentPct: number;
+  adminPct?: number;
+  priority?: number;
+  active?: boolean;
+  attributes?: Record<string, unknown>;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CrmCommissionEntry {
+  id: number;
+  policyId: number;
+  agentUserId?: string | null;
+  ruleId?: number | null;
+  basePremium: number;
+  agentAmount: number;
+  adminAmount: number;
+  currency?: string;
+  status: string;
+  paidAt?: string | null;
+  attributes?: Record<string, unknown>;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface InsuranceSummary {
+  policies?: Record<string, unknown>;
+  renewals?: Record<string, unknown>;
+  commission?: Record<string, unknown>;
 }
 

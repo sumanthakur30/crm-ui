@@ -1,0 +1,125 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Commission rule</h2>
+    <p class="hint">% of premium by product type (optional insurer). Applied when a policy is activated.</p>
+    <form class="form" (ngSubmit)="ui.createCommissionRule()">
+      <label>Product type <input [(ngModel)]="ui.commissionRuleForm.productType" name="crProd" placeholder="MOTOR" /></label>
+      <label>Insurer <input [(ngModel)]="ui.commissionRuleForm.insurerCode" name="crIns" placeholder="optional" /></label>
+      <div class="row wrap">
+        <label>
+          Agent % *
+          <input type="number" required [(ngModel)]="ui.commissionRuleForm.agentPct" name="crAgent" step="0.01" />
+        </label>
+        <label>
+          Admin %
+          <input type="number" [(ngModel)]="ui.commissionRuleForm.adminPct" name="crAdmin" step="0.01" />
+        </label>
+        <label>
+          Priority
+          <input type="number" [(ngModel)]="ui.commissionRuleForm.priority" name="crPri" />
+        </label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save rule</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Summary</h2>
+    <button type="button" class="btn" (click)="ui.loadInsuranceSummary()">Refresh</button>
+    <dl class="meta" *ngIf="ui.insuranceSummary as sum" style="margin-top: 0.75rem">
+      <div><dt>Pending entries</dt><dd>{{ sum.commission?.['pendingCount'] ?? 0 }}</dd></div>
+      <div><dt>Pending agent ₹</dt><dd>{{ sum.commission?.['pendingAgentAmount'] ?? 0 }}</dd></div>
+      <div><dt>Paid entries</dt><dd>{{ sum.commission?.['paidCount'] ?? 0 }}</dd></div>
+      <div><dt>Paid agent ₹</dt><dd>{{ sum.commission?.['paidAgentAmount'] ?? 0 }}</dd></div>
+    </dl>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Rules</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Product</th>
+          <th>Insurer</th>
+          <th>Agent %</th>
+          <th>Admin %</th>
+          <th>Priority</th>
+          <th>Active</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of ui.commissionRules; trackBy: ui.trackById">
+          <td>{{ r.id }}</td>
+          <td>{{ r.productType || '(any)' }}</td>
+          <td>{{ r.insurerCode || '(any)' }}</td>
+          <td>{{ r.agentPct }}</td>
+          <td>{{ r.adminPct ?? 0 }}</td>
+          <td>{{ r.priority ?? 100 }}</td>
+          <td>{{ r.active === false ? 'no' : 'yes' }}</td>
+          <td>
+            <button type="button" class="btn ghost" (click)="ui.deleteCommissionRule(r)">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.commissionRules.length">
+          <td colspan="8" class="muted">No rules yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Ledger</h2>
+  <div class="row wrap" style="margin-bottom: 0.75rem">
+    <select [(ngModel)]="ui.commissionEntryFilterStatus" name="ceStatus" (ngModelChange)="ui.loadCommissionEntries()">
+      <option value="">All</option>
+      <option value="PENDING">PENDING</option>
+      <option value="PAID">PAID</option>
+      <option value="CANCELLED">CANCELLED</option>
+    </select>
+    <button type="button" class="btn" (click)="ui.loadCommissionEntries()">Refresh</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Policy</th>
+          <th>Agent</th>
+          <th>Base</th>
+          <th>Agent amt</th>
+          <th>Admin amt</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of ui.commissionEntries; trackBy: ui.trackById">
+          <td>{{ e.id }}</td>
+          <td>#{{ e.policyId }}</td>
+          <td class="muted">{{ e.agentUserId || '—' }}</td>
+          <td>{{ e.basePremium }}</td>
+          <td>{{ e.agentAmount }}</td>
+          <td>{{ e.adminAmount }}</td>
+          <td><span class="badge">{{ e.status }}</span></td>
+          <td>
+            <button
+              type="button"
+              class="btn primary"
+              *ngIf="e.status === 'PENDING'"
+              (click)="ui.markCommissionPaid(e)"
+            >
+              Mark paid
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.commissionEntries.length">
+          <td colspan="8" class="muted">No commission entries yet — activate a policy with a matching rule.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

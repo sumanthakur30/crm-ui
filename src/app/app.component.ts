@@ -22,11 +22,17 @@ import {
   CrmAccount,
   CrmAttachment,
   CrmCase,
+  CrmCommissionEntry,
+  CrmCommissionRule,
   CrmContact,
+  CrmPolicy,
+  CrmPolicyRenewal,
+  CrmRenewalBoard,
   CrmTag,
   EntitlementsSnapshot,
   FieldForceEmbedConfig,
   ImportResult,
+  InsuranceSummary,
   Lead,
   Opportunity,
   Pipeline,
@@ -421,6 +427,43 @@ export class AppComponent implements OnInit, OnDestroy {
   };
   csatDraft: Record<number, { score: number; comment: string }> = {};
 
+  /** Insurance desks (FEATURE_CRM_INSURANCE) — additive; retail convert unchanged. */
+  policies: CrmPolicy[] = [];
+  accountPolicies: CrmPolicy[] = [];
+  policyFilterStatus = '';
+  policyFilterRenewalWindow = '';
+  policyFilterQ = '';
+  policyForm = {
+    accountId: null as number | null,
+    policyNumber: '',
+    productType: '',
+    insurerCode: '',
+    premiumAmount: null as number | null,
+    premiumFrequency: 'YEARLY',
+    startDate: '',
+    endDate: '',
+    ownerUserId: '',
+  };
+  renewalBoard: CrmRenewalBoard | null = null;
+  renewalBuckets: Array<{ label: string; rows: CrmPolicyRenewal[] }> = [];
+  renewalForm = {
+    policyId: null as number | null,
+    dueDate: '',
+    assignedTo: '',
+    createTask: true,
+  };
+  commissionRules: CrmCommissionRule[] = [];
+  commissionEntries: CrmCommissionEntry[] = [];
+  commissionEntryFilterStatus = '';
+  commissionRuleForm = {
+    productType: '',
+    insurerCode: '',
+    agentPct: 10 as number | null,
+    adminPct: 0 as number | null,
+    priority: 100,
+  };
+  insuranceSummary: InsuranceSummary | null = null;
+
   importFile: File | null = null;
   importResult: ImportResult | null = null;
   assignRoundRobin = false;
@@ -513,6 +556,15 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (m === 'cases') {
       return 'cases';
+    }
+    if (m === 'policies') {
+      return 'policies';
+    }
+    if (m === 'renewals') {
+      return 'renewals';
+    }
+    if (m === 'commission') {
+      return 'commission';
     }
     return null;
   }
@@ -639,6 +691,15 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadOps();
     } else if (m === 'cases') {
       this.loadCases();
+    } else if (m === 'policies') {
+      this.loadPolicies();
+      this.loadInsuranceSummary();
+    } else if (m === 'renewals') {
+      this.loadRenewals();
+    } else if (m === 'commission') {
+      this.loadCommissionRules();
+      this.loadCommissionEntries();
+      this.loadInsuranceSummary();
     } else if (m === 'enterprise') {
       this.loadEnterprise();
       this.loadDuplicateRules();
@@ -1068,6 +1129,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.accountNoteDraft = '';
     this.loadContactsForAccount(account.id);
     this.loadAccountDetail(account.id);
+    this.loadAccountPolicies(account.id);
   }
 
   closeAccount(): void {
@@ -1076,6 +1138,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.accountTimeline = [];
     this.accountNoteDraft = '';
     this.contacts = [];
+    this.accountPolicies = [];
   }
 
   loadAccountDetail(accountId: number): void {
@@ -2917,6 +2980,310 @@ export class AppComponent implements OnInit, OnDestroy {
     } else {
       this.message = text;
     }
+  }
+
+  loadAccountPolicies(accountId: number): void {
+    if (!this.can('policies')) {
+      this.accountPolicies = [];
+      return;
+    }
+    this.api.listPolicies({ accountId }).subscribe({
+      next: (rows) => {
+        this.accountPolicies = rows || [];
+        this.touchUi();
+      },
+      error: () => {
+        this.accountPolicies = [];
+      },
+    });
+  }
+
+  loadPolicies(): void {
+    this.api
+      .listPolicies({
+        status: this.policyFilterStatus || undefined,
+        renewalWindow: this.policyFilterRenewalWindow || undefined,
+        q: this.policyFilterQ || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.policies = rows || [];
+          this.touchUi();
+        },
+        error: (err) => this.setError(err, 'Policies failed to load'),
+      });
+  }
+
+  createPolicy(): void {
+    if (this.policyForm.accountId == null) {
+      this.error = 'Account id is required';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const body: Record<string, unknown> = {
+      accountId: this.policyForm.accountId,
+      premiumFrequency: this.policyForm.premiumFrequency || 'YEARLY',
+    };
+    if (this.policyForm.policyNumber.trim()) {
+      body['policyNumber'] = this.policyForm.policyNumber.trim();
+    }
+    if (this.policyForm.productType.trim()) {
+      body['productType'] = this.policyForm.productType.trim();
+    }
+    if (this.policyForm.insurerCode.trim()) {
+      body['insurerCode'] = this.policyForm.insurerCode.trim();
+    }
+    if (this.policyForm.premiumAmount != null) {
+      body['premiumAmount'] = this.policyForm.premiumAmount;
+    }
+    if (this.policyForm.startDate) {
+      body['startDate'] = this.policyForm.startDate;
+    }
+    if (this.policyForm.endDate) {
+      body['endDate'] = this.policyForm.endDate;
+      body['nextRenewalDate'] = this.policyForm.endDate;
+    }
+    if (this.policyForm.ownerUserId.trim()) {
+      body['ownerUserId'] = this.policyForm.ownerUserId.trim();
+    }
+    this.api.createPolicy(body).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Policy draft created';
+        this.policyForm = {
+          accountId: this.policyForm.accountId,
+          policyNumber: '',
+          productType: '',
+          insurerCode: '',
+          premiumAmount: null,
+          premiumFrequency: 'YEARLY',
+          startDate: '',
+          endDate: '',
+          ownerUserId: '',
+        };
+        this.loadPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create policy failed');
+      },
+    });
+  }
+
+  activatePolicy(p: CrmPolicy): void {
+    this.busy = true;
+    this.api.activatePolicy(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Policy #${p.id} activated`;
+        this.loadPolicies();
+        this.loadInsuranceSummary();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Activate policy failed');
+      },
+    });
+  }
+
+  ensureRenewalForPolicy(p: CrmPolicy): void {
+    this.busy = true;
+    this.api.ensurePolicyRenewal(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Renewal ensured for policy #${p.id}`;
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Ensure renewal failed');
+      },
+    });
+  }
+
+  deletePolicy(p: CrmPolicy): void {
+    this.busy = true;
+    this.api.deletePolicy(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Policy #${p.id} deleted`;
+        this.loadPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete policy failed');
+      },
+    });
+  }
+
+  loadRenewals(): void {
+    this.api.renewalBoard().subscribe({
+      next: (board) => {
+        this.renewalBoard = board || null;
+        this.renewalBuckets = [
+          { label: 'Overdue', rows: board?.overdue || [] },
+          { label: 'Due', rows: board?.due || [] },
+          { label: 'Upcoming', rows: board?.upcoming || [] },
+        ];
+        this.touchUi();
+      },
+      error: (err) => this.setError(err, 'Renewals board failed to load'),
+    });
+  }
+
+  createRenewal(): void {
+    if (this.renewalForm.policyId == null || !this.renewalForm.dueDate) {
+      this.error = 'Policy id and due date are required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      policyId: this.renewalForm.policyId,
+      dueDate: this.renewalForm.dueDate,
+      createTask: this.renewalForm.createTask,
+    };
+    if (this.renewalForm.assignedTo.trim()) {
+      body['assignedTo'] = this.renewalForm.assignedTo.trim();
+    }
+    this.api.createPolicyRenewal(body).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Renewal created';
+        this.renewalForm = {
+          policyId: this.renewalForm.policyId,
+          dueDate: '',
+          assignedTo: '',
+          createTask: true,
+        };
+        this.loadRenewals();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create renewal failed');
+      },
+    });
+  }
+
+  completeRenewal(r: CrmPolicyRenewal, outcome: 'RENEWED' | 'LAPSED'): void {
+    this.busy = true;
+    this.api.completePolicyRenewal(r.id, { outcome }).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Renewal #${r.id} → ${outcome}`;
+        this.loadRenewals();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Complete renewal failed');
+      },
+    });
+  }
+
+  loadCommissionRules(): void {
+    this.api.listCommissionRules().subscribe({
+      next: (rows) => {
+        this.commissionRules = rows || [];
+        this.touchUi();
+      },
+      error: (err) => this.setError(err, 'Commission rules failed to load'),
+    });
+  }
+
+  createCommissionRule(): void {
+    if (this.commissionRuleForm.agentPct == null) {
+      this.error = 'Agent % is required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      agentPct: this.commissionRuleForm.agentPct,
+      adminPct: this.commissionRuleForm.adminPct ?? 0,
+      priority: this.commissionRuleForm.priority ?? 100,
+    };
+    if (this.commissionRuleForm.productType.trim()) {
+      body['productType'] = this.commissionRuleForm.productType.trim();
+    }
+    if (this.commissionRuleForm.insurerCode.trim()) {
+      body['insurerCode'] = this.commissionRuleForm.insurerCode.trim();
+    }
+    this.api.createCommissionRule(body).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Commission rule saved';
+        this.commissionRuleForm = {
+          productType: '',
+          insurerCode: '',
+          agentPct: 10,
+          adminPct: 0,
+          priority: 100,
+        };
+        this.loadCommissionRules();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create commission rule failed');
+      },
+    });
+  }
+
+  deleteCommissionRule(r: CrmCommissionRule): void {
+    this.busy = true;
+    this.api.deleteCommissionRule(r.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Rule #${r.id} deleted`;
+        this.loadCommissionRules();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete commission rule failed');
+      },
+    });
+  }
+
+  loadCommissionEntries(): void {
+    this.api
+      .listCommissionEntries({
+        status: this.commissionEntryFilterStatus || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.commissionEntries = rows || [];
+          this.touchUi();
+        },
+        error: (err) => this.setError(err, 'Commission entries failed to load'),
+      });
+  }
+
+  markCommissionPaid(e: CrmCommissionEntry): void {
+    this.busy = true;
+    this.api.markCommissionPaid(e.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Commission #${e.id} marked paid`;
+        this.loadCommissionEntries();
+        this.loadInsuranceSummary();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Mark commission paid failed');
+      },
+    });
+  }
+
+  loadInsuranceSummary(): void {
+    if (!this.can('policies') && !this.can('commission')) {
+      return;
+    }
+    this.api.insuranceSummary().subscribe({
+      next: (sum) => {
+        this.insuranceSummary = sum || null;
+        this.touchUi();
+      },
+      error: () => {
+        this.insuranceSummary = null;
+      },
+    });
   }
 
   createStageRule(): void {

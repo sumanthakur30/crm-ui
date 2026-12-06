@@ -3,13 +3,16 @@ import { RouterModule, Routes } from '@angular/router';
 import { AccountsDeskComponent } from './features/desks/accounts-desk.component';
 import { CampaignsDeskComponent } from './features/desks/campaigns-desk.component';
 import { CasesDeskComponent } from './features/desks/cases-desk.component';
+import { CommissionDeskComponent } from './features/desks/commission-desk.component';
 import { DealsDeskComponent } from './features/desks/deals-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { HomeDeskComponent } from './features/desks/home-desk.component';
 import { InsightsDeskComponent } from './features/desks/insights-desk.component';
 import { LeadsDeskComponent } from './features/desks/leads-desk.component';
 import { OpsDeskComponent } from './features/desks/ops-desk.component';
+import { PoliciesDeskComponent } from './features/desks/policies-desk.component';
 import { QuotesDeskComponent } from './features/desks/quotes-desk.component';
+import { RenewalsDeskComponent } from './features/desks/renewals-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
 const routes: Routes = [
@@ -23,6 +26,9 @@ const routes: Routes = [
   { path: 'accounts', component: AccountsDeskComponent },
   { path: 'campaigns', component: CampaignsDeskComponent },
   { path: 'cases', component: CasesDeskComponent },
+  { path: 'policies', component: PoliciesDeskComponent },
+  { path: 'renewals', component: RenewalsDeskComponent },
+  { path: 'commission', component: CommissionDeskComponent },
   { path: 'ops', component: OpsDeskComponent },
   { path: 'enterprise', component: EnterpriseDeskComponent },
   { path: '**', redirectTo: 'home' },
