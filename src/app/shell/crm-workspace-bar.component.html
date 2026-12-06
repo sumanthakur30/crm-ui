@@ -1,0 +1,63 @@
+<section class="panel compact">
+  <div class="row between wrap">
+    <div class="row wrap">
+      <input [(ngModel)]="ui.workspaceName" name="wsName" placeholder="Workspace name" />
+      <select [(ngModel)]="ui.templateCode" name="template">
+        <option *ngFor="let t of ui.templates" [ngValue]="t">{{ t }}</option>
+      </select>
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.bootstrapWorkspace()">Bootstrap</button>
+      <button type="button" class="btn ghost" (click)="ui.bootstrapSession()">Refresh</button>
+    </div>
+    <nav class="module-tabs">
+      <a routerLink="/home" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'home'">My Day</a>
+      <a routerLink="/leads" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'leads'">Leads</a>
+      <a routerLink="/deals" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'deals'">Deals</a>
+      <a
+        *ngIf="ui.can('quotes')"
+        routerLink="/quotes"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'quotes'"
+      >
+        Quotes
+      </a>
+      <a routerLink="/insights" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'insights'">Insights</a>
+      <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">Accounts</a>
+      <a
+        *ngIf="ui.can('campaigns')"
+        routerLink="/campaigns"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'campaigns'"
+      >
+        Campaigns
+      </a>
+      <a routerLink="/ops" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'ops'">Ops</a>
+      <a
+        *ngIf="ui.can('cases')"
+        routerLink="/cases"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'cases'"
+      >
+        Cases
+      </a>
+      <a
+        *ngIf="ui.can('ai')"
+        routerLink="/enterprise"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'enterprise'"
+      >
+        AI / Enterprise
+      </a>
+    </nav>
+  </div>
+  <p class="hint" *ngIf="ui.workspace as ws">
+    {{ ws.name }} · template {{ ws.templateCode || '—' }} · {{ ui.totalLeads }} leads · {{ ui.totalOpps }} deals
+    <span *ngIf="ui.entitlements as ent"> · plan checks {{ ent.checksEnabled ? 'on' : 'off' }} </span>
+  </p>
+  <p class="flash err" *ngIf="ui.entitlements?.checksEnabled && (!ui.can('quotes') || !ui.can('campaigns') || !ui.can('ai') || !ui.can('cases'))">
+    Some modules are locked by subscription — upgrade in Super Admin → Platform Subscription.
+  </p>
+</section>

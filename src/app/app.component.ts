@@ -1,4 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { CrmUiChangeService } from './core/crm-ui-change.service';
+import { CRM_UI } from './core/crm-ui.token';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { CrmApiService } from './core/crm-api.service';
@@ -49,6 +51,7 @@ export interface DealKanbanColumn {
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
+  providers: [CrmUiChangeService, { provide: CRM_UI, useExisting: AppComponent }],
 })
 export class AppComponent implements OnInit, OnDestroy {
   title = 'SugamFlow CRM';
@@ -91,6 +94,11 @@ export class AppComponent implements OnInit, OnDestroy {
   selectedAccount: CrmAccount | null = null;
   totalLeads = 0;
   totalOpps = 0;
+  /** Kanban/list paging — default 50 per fetch (Phase 2a). */
+  readonly leadPageSize = 50;
+  leadPage = 0;
+  leadsHasMore = false;
+  leadsLoading = false;
   members: TeamMember[] = [];
 
   selectedLead: Lead | null = null;
@@ -420,7 +428,8 @@ export class AppComponent implements OnInit, OnDestroy {
     readonly tenant: TenantService,
     readonly auth: AuthSessionService,
     private readonly router: Router,
-    private readonly nav: CrmNavService
+    private readonly nav: CrmNavService,
+    private readonly uiChange: CrmUiChangeService
   ) {
     this.tenantDraft = tenant.tenantId;
     this.shopDraft = tenant.shopId;
@@ -441,7 +450,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadFfEmbedConfig();
     if (this.auth.getAccessToken()) {
       this.refreshStatus();
-      this.reloadAll();
+      this.bootstrapSession();
     } else {
       this.showLogin = true;
       this.message = 'Sign in required — use Auth login (gateway rejects CRM APIs without JWT)';
@@ -623,6 +632,7 @@ export class AppComponent implements OnInit, OnDestroy {
     } else if (m === 'leads') {
       this.loadLeads();
     }
+    this.touchUi();
   }
 
   saveTenant(): void {
@@ -639,11 +649,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.selectedOpp = null;
     this.selectedQuote = null;
     if (this.auth.getAccessToken()) {
-      this.reloadAll();
+      this.bootstrapSession();
     } else {
       this.showLogin = true;
       this.error = 'Sign in required before loading CRM data (HTTP 401 without Bearer token)';
     }
+    this.touchUi();
   }
 
   saveAuth(): void {
@@ -685,7 +696,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.showLogin = false;
         this.message = `Logged in as ${res.username} (${res.role})`;
         this.error = '';
-        this.reloadAll();
+        this.bootstrapSession();
         this.refreshStatus();
       },
       error: (err) => {
@@ -756,23 +767,38 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  reloadAll(): void {
+  /** Session bootstrap — workspace, entitlements, members; module data via applyModule. */
+  bootstrapSession(): void {
     if (!this.auth.getAccessToken()) {
       this.hasAuthToken = false;
       this.showLogin = true;
       this.error = 'Sign in required — CRM APIs need a Bearer JWT (Auth login)';
+      this.touchUi();
       return;
     }
     this.hasAuthToken = true;
     this.loadEntitlements();
-    this.loadLeads();
     this.loadMembers();
     this.loadCurrentWorkspace();
-    this.loadOpportunities();
-    this.loadAccounts();
-    if (this.can('campaigns')) {
-      this.loadCampaigns();
+    this.applyModule(this.module, false);
+    this.touchUi();
+  }
+
+  /** @deprecated Use bootstrapSession — kept for any external callers. */
+  reloadAll(): void {
+    this.bootstrapSession();
+  }
+
+  touchUi(): void {
+    this.uiChange.notify();
+  }
+
+  loadMoreLeads(): void {
+    if (this.leadsLoading || !this.leadsHasMore) {
+      return;
     }
+    this.leadPage += 1;
+    this.loadLeads(false);
   }
 
   bootstrapWorkspace(): void {
@@ -861,16 +887,23 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  loadLeads(): void {
+  loadLeads(reset = true): void {
     if (!this.auth.getAccessToken()) {
       this.setError({ status: 401, message: 'Sign in required' }, 'Sign in required before loading leads');
       this.showLogin = true;
       return;
     }
-    this.api.listLeads(this.searchQ).subscribe({
+    if (reset) {
+      this.leadPage = 0;
+    }
+    this.leadsLoading = true;
+    this.api.listLeads(this.searchQ, this.leadPage, this.leadPageSize).subscribe({
       next: (page) => {
-        this.leads = page.content || [];
+        const chunk = page.content || [];
+        this.leads = reset ? chunk : [...this.leads, ...chunk];
         this.totalLeads = page.totalElements ?? this.leads.length;
+        this.leadsHasMore = this.leads.length < this.totalLeads;
+        this.leadsLoading = false;
         this.error = '';
         if (this.selectedLead) {
           const fresh = this.leads.find((l) => l.id === this.selectedLead!.id);
@@ -879,8 +912,12 @@ export class AppComponent implements OnInit, OnDestroy {
           }
         }
         this.rebuildLeadKanban();
+        this.touchUi();
       },
-      error: (err) => this.setError(err, 'Failed to load leads'),
+      error: (err) => {
+        this.leadsLoading = false;
+        this.setError(err, 'Failed to load leads');
+      },
     });
   }
 
@@ -4061,5 +4098,6 @@ export class AppComponent implements OnInit, OnDestroy {
     if (e?.status) {
       this.error = `${this.error} (HTTP ${e.status})`;
     }
+    this.touchUi();
   }
 }

@@ -1,0 +1,125 @@
+<div class="grid-2">
+      <section class="panel">
+        <h2>New GST quotation</h2>
+        <form class="form" (ngSubmit)="ui.createQuotation()">
+          <label>Opportunity *
+            <select required [(ngModel)]="ui.quoteForm.opportunityId" name="qOpp">
+              <option [ngValue]="null" disabled>Select deal</option>
+              <option *ngFor="let o of ui.opportunities" [ngValue]="o.id">#{{ o.id }} {{ o.name }}</option>
+            </select>
+          </label>
+          <label>Customer <input [(ngModel)]="ui.quoteForm.customerName" name="qCust" /></label>
+          <label>GSTIN <input [(ngModel)]="ui.quoteForm.customerGstin" name="qGstin" /></label>
+          <div class="row wrap">
+            <label>Seller state <input [(ngModel)]="ui.quoteForm.sellerStateCode" name="qSell" placeholder="29" /></label>
+            <label>Buyer state <input [(ngModel)]="ui.quoteForm.buyerStateCode" name="qBuy" placeholder="29" /></label>
+            <label>POS <input [(ngModel)]="ui.quoteForm.placeOfSupply" name="qPos" placeholder="KA" /></label>
+            <label>Header discount ₹ <input type="number" [(ngModel)]="ui.quoteForm.discountAmount" name="qDisc" /></label>
+          </div>
+          <label>Line description * <input required [(ngModel)]="ui.quoteForm.lineDescription" name="qDesc" /></label>
+          <div class="row wrap">
+            <label>HSN <input [(ngModel)]="ui.quoteForm.hsn" name="qHsn" /></label>
+            <label>Qty <input type="number" [(ngModel)]="ui.quoteForm.qty" name="qQty" /></label>
+            <label>Unit ₹ <input type="number" [(ngModel)]="ui.quoteForm.unitPrice" name="qPrice" /></label>
+            <label>GST % <input type="number" [(ngModel)]="ui.quoteForm.gstRate" name="qGst" /></label>
+            <label>Product id <input type="number" [(ngModel)]="ui.quoteForm.productId" name="qProd" placeholder="Retail catalog" /></label>
+          </div>
+          <label>Terms <textarea [(ngModel)]="ui.quoteForm.terms" name="qTerms" rows="2"></textarea></label>
+          <p class="hint">Same seller/buyer state → CGST+SGST; different → IGST. Product id maps Accept → ERP order line.</p>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Create quote</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Share / status</h2>
+        <ng-container *ngIf="ui.selectedQuote as q; else pickQuote">
+          <p>
+            <strong>{{ q.quoteNumber }}</strong>
+            <span class="badge">v{{ q.versionNo }}</span>
+            <span class="badge">{{ q.status }}</span>
+            <span class="badge" *ngIf="q.approvalStatus && q.approvalStatus !== 'NONE'">{{ q.approvalStatus }}</span>
+          </p>
+          <dl class="meta">
+            <div><dt>Taxable</dt><dd>₹{{ q.taxableAmount }}</dd></div>
+            <div><dt>Discount</dt><dd>₹{{ q.discountAmount ?? 0 }}</dd></div>
+            <div><dt>CGST</dt><dd>₹{{ q.cgstAmount }}</dd></div>
+            <div><dt>SGST</dt><dd>₹{{ q.sgstAmount }}</dd></div>
+            <div><dt>IGST</dt><dd>₹{{ q.igstAmount }}</dd></div>
+            <div><dt>Total</dt><dd><strong>₹{{ q.totalAmount }}</strong></dd></div>
+          </dl>
+          <div class="row wrap">
+            <label>Channel
+              <select [(ngModel)]="ui.sendForm.channel" name="sendCh">
+                <option value="">Mark sent only</option>
+                <option value="WHATSAPP" [disabled]="!ui.canChannel('WHATSAPP')">WhatsApp</option>
+                <option value="EMAIL" [disabled]="!ui.canChannel('EMAIL')">Email</option>
+                <option value="SMS" [disabled]="!ui.canChannel('SMS')">SMS</option>
+              </select>
+            </label>
+            <label>Recipient
+              <input [(ngModel)]="ui.sendForm.recipient" name="sendTo" placeholder="phone or email" />
+            </label>
+          </div>
+          <div class="row wrap">
+            <button type="button" class="btn" [disabled]="ui.busy || q.status === 'SUPERSEDED'" (click)="ui.sendQuote(q)">Send / mark sent</button>
+            <button type="button" class="btn" [disabled]="ui.busy || q.status === 'SUPERSEDED'" (click)="ui.reviseQuote(q)">Revise (new version)</button>
+            <button type="button" class="btn" [disabled]="ui.busy || !ui.can('approvals')" [title]="ui.can('approvals') ? '' : ui.upgradeHint('Approvals')" (click)="ui.requestQuoteDiscountApproval(q)">Request discount approval</button>
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.createPaymentLink(q)">Payment link</button>
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.markPaid(q)">Mark paid</button>
+            <button type="button" class="btn" (click)="ui.openPdf(q)">PDF</button>
+            <button
+              type="button"
+              class="btn primary"
+              [disabled]="ui.busy || q.status === 'SUPERSEDED'"
+              [title]="ui.orderEnabled ? (ui.orderProductMapped ? '' : 'Needs product mapping or line productId') : 'crm.order.enabled=false — Accept still marks quote ACCEPTED'"
+              (click)="ui.acceptQuote(q)"
+            >
+              Accept → order
+            </button>
+          </div>
+          <p class="hint" *ngIf="!ui.orderEnabled">Order create off — Accept stores CRM status only (set CRM_ORDER_ENABLED=true).</p>
+          <p class="hint" *ngIf="ui.orderEnabled && !ui.orderProductMapped">Configure default-product-id or set line Product id before ERP create.</p>
+          <p class="hint" *ngIf="q.approvalStatus === 'PENDING'">Discount approval #{{ q.approvalId }} pending — approve under Ops, then send.</p>
+          <p class="hint" *ngIf="q.paymentLinkUrl">Pay: {{ q.paymentLinkUrl }} · {{ q.paymentStatus }}</p>
+          <p class="hint" *ngIf="q.sharePayload?.['orderId'] as oid">ERP order #{{ oid }} (from Accept)</p>
+          <p class="hint" *ngIf="!q.sharePayload?.['orderId'] && q.sharePayload?.['orderCreate'] as oc">
+            Last order attempt: {{ $any(oc)['status'] }}
+            <span *ngIf="$any(oc)['note']"> · {{ $any(oc)['note'] }}</span>
+          </p>
+          <p class="hint">Header discount above threshold (default 10%) blocks send until approved. Revise creates vN+1 DRAFT.</p>
+          <h3>Share text</h3>
+          <pre class="share">{{ ui.shareText(q) }}</pre>
+        </ng-container>
+        <ng-template #pickQuote>
+          <p class="hint">Create a quote or open one from a deal drawer.</p>
+        </ng-template>
+      </section>
+    </div>
+
+    <section class="panel" *ngIf="ui.quotations.length">
+      <h2>Quotes for selected deal</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Number</th>
+              <th>Ver</th>
+              <th>Status</th>
+              <th>Approval</th>
+              <th>Total</th>
+              <th>CGST/SGST/IGST</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let q of ui.quotations" class="clickable" (click)="ui.openQuote(q)">
+              <td>{{ q.quoteNumber }}</td>
+              <td>v{{ q.versionNo }}</td>
+              <td><span class="badge">{{ q.status }}</span></td>
+              <td><span class="muted">{{ q.approvalStatus || 'NONE' }}</span></td>
+              <td>₹{{ q.totalAmount }}</td>
+              <td class="muted">{{ q.cgstAmount }} / {{ q.sgstAmount }} / {{ q.igstAmount }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
