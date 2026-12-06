@@ -45,6 +45,47 @@
       </div>
       <p class="hint" *ngIf="!ui.analytics">Load analytics to see role dashboard KPIs.</p>
     </section>
+
+    <section class="panel compact" *ngIf="ui.can('policies') || ui.can('renewals') || ui.can('commission')">
+      <div class="row between wrap">
+        <h2>Insurance</h2>
+        <button type="button" class="btn" (click)="ui.loadInsuranceSummary()">Refresh</button>
+      </div>
+      <p class="hint">Shown when FEATURE_CRM_INSURANCE is entitled. Retail lead/deal KPIs above are unchanged.</p>
+      <div class="kpi-strip" *ngIf="ui.insuranceSummary as sum; else insuranceSummaryEmpty">
+        <div class="kpi" *ngIf="ui.can('policies')">
+          <span class="kpi-label">Active policies</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('policies', 'active') }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.can('policies')">
+          <span class="kpi-label">Premium active ₹</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('policies', 'premiumActive') | number:'1.0-0' }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.can('policies')">
+          <span class="kpi-label">Policies total</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('policies', 'total') }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.can('renewals')">
+          <span class="kpi-label">Renewals overdue</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('renewals', 'overdue') }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.can('renewals')">
+          <span class="kpi-label">Renewals due</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('renewals', 'due') }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.can('commission')">
+          <span class="kpi-label">Commission pending</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('commission', 'pendingCount') }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.can('commission')">
+          <span class="kpi-label">Pending agent ₹</span>
+          <strong class="kpi-value">{{ ui.insuranceKpi('commission', 'pendingAgentAmount') | number:'1.0-0' }}</strong>
+        </div>
+      </div>
+      <ng-template #insuranceSummaryEmpty>
+        <p class="hint">No insurance summary yet — refresh after creating policies.</p>
+      </ng-template>
+    </section>
     <div class="grid-3">
       <section class="panel" *ngIf="ui.showDashboardWidget('leadFunnel')">
         <h2>Lead funnel</h2>

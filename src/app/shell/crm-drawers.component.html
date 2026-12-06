@@ -17,6 +17,15 @@
 
   <div class="row wrap lead-actions">
     <button type="button" class="btn primary" (click)="ui.openConvertWizard()">Convert to CRM</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="ui.can('policies')"
+      [title]="'Create an insurance policy for this lead (does not replace Convert to shop)'"
+      (click)="ui.openIssuePolicy()"
+    >
+      Issue policy
+    </button>
     <button type="button" class="btn" (click)="ui.leadDrawerTab = 'activity'">Log call</button>
     <button type="button" class="btn" (click)="ui.leadDrawerTab = 'activity'">Add note</button>
     <button type="button" class="btn" (click)="ui.leadDrawerTab = 'activity'">Book meeting</button>
@@ -28,6 +37,7 @@
     <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? 'Write a short summary of this lead' : ui.upgradeHint('AI')" (click)="ui.runAi('summarize'); ui.leadDrawerTab = 'more'">AI summary</button>
     <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? 'Suggest the next sales action' : ui.upgradeHint('AI')" (click)="ui.runAi('nba'); ui.leadDrawerTab = 'more'">Next best action</button>
     <button type="button" class="btn" (click)="ui.leadDrawerTab = 'shop'">Convert to shop</button>
+    <button type="button" class="btn" *ngIf="ui.can('policies')" (click)="ui.openIssuePolicy()">Issue policy</button>
   </div>
 
   <div class="row wrap drawer-tabs">
@@ -35,6 +45,15 @@
     <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'convert'" (click)="ui.openConvertWizard()">Convert</button>
     <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'activity'" (click)="ui.leadDrawerTab = 'activity'">Activity</button>
     <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'shop'" (click)="ui.leadDrawerTab = 'shop'">Shop</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="ui.can('policies')"
+      [class.primary]="ui.leadDrawerTab === 'policy'"
+      (click)="ui.openIssuePolicy()"
+    >
+      Policy
+    </button>
     <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'more'" (click)="ui.leadDrawerTab = 'more'">More</button>
   </div>
 
@@ -232,6 +251,11 @@
       <span *ngIf="pc['contactId']"> · contact {{ pc['contactId'] }}</span>
       <span *ngIf="pc['opportunityId']"> · opp {{ pc['opportunityId'] }}</span>
     </p>
+    <p class="hint" *ngIf="ui.can('policies') && ui.lastPartyConvert">
+      Next (optional):
+      <button type="button" class="btn" (click)="ui.openIssuePolicy()">Issue policy</button>
+      — keeps Convert to shop available on the Shop tab.
+    </p>
   </section>
 
   <section *ngIf="ui.leadDrawerTab === 'activity'">
@@ -339,6 +363,51 @@
       Last: {{ c['status'] }} · {{ c['mode'] || '—' }}
       <span *ngIf="c['externalId']"> · {{ c['externalId'] }}</span>
       <span *ngIf="c['alreadyConverted']"> · already converted</span>
+    </p>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'policy' && ui.can('policies')">
+    <h3>Issue policy</h3>
+    <p class="hint">
+      Creates an insurance policy linked to this lead. Does not replace Convert to CRM or Convert to shop (ERP).
+    </p>
+    <form class="form" (ngSubmit)="ui.issuePolicyFromLead()">
+      <label>
+        Account
+        <select class="full" [(ngModel)]="ui.issuePolicyForm.accountId" name="issAcct" required>
+          <option [ngValue]="null" disabled>Select account</option>
+          <option *ngFor="let a of ui.accounts" [ngValue]="a.id">{{ a.name }} (#{{ a.id }})</option>
+        </select>
+      </label>
+      <p class="hint" *ngIf="ui.issuePolicyForm.accountId == null">
+        No account on this lead yet — use Convert to CRM first, or pick an existing account above.
+      </p>
+      <div class="row wrap">
+        <input [(ngModel)]="ui.issuePolicyForm.policyNumber" name="issPolNo" placeholder="Policy #" />
+        <input [(ngModel)]="ui.issuePolicyForm.productType" name="issProduct" placeholder="Product type" />
+        <input [(ngModel)]="ui.issuePolicyForm.insurerCode" name="issInsurer" placeholder="Insurer code" />
+      </div>
+      <div class="row wrap">
+        <input type="number" [(ngModel)]="ui.issuePolicyForm.premiumAmount" name="issPrem" placeholder="Premium ₹" />
+        <select [(ngModel)]="ui.issuePolicyForm.premiumFrequency" name="issFreq">
+          <option value="MONTHLY">MONTHLY</option>
+          <option value="QUARTERLY">QUARTERLY</option>
+          <option value="HALF_YEARLY">HALF_YEARLY</option>
+          <option value="YEARLY">YEARLY</option>
+        </select>
+        <input type="date" [(ngModel)]="ui.issuePolicyForm.startDate" name="issStart" />
+        <input type="date" [(ngModel)]="ui.issuePolicyForm.endDate" name="issEnd" />
+      </div>
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="ui.issuePolicyForm.activateAfterCreate" name="issAct" /> Activate after create
+      </label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy || ui.issuePolicyForm.accountId == null">
+        Issue policy
+      </button>
+    </form>
+    <p class="hint" *ngIf="ui.lastIssuedPolicy as p">
+      Last issued: #{{ p.id }} · {{ p.status }} · account {{ p.accountId }}
+      <span *ngIf="p.policyNumber"> · {{ p.policyNumber }}</span>
     </p>
   </section>
 

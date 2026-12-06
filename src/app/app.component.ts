@@ -239,7 +239,7 @@ export class AppComponent implements OnInit, OnDestroy {
   leadFilterSource = '';
   leadFilterOwner = '';
   leadFilterStageId: number | null = null;
-  leadDrawerTab: 'overview' | 'convert' | 'activity' | 'shop' | 'more' = 'overview';
+  leadDrawerTab: 'overview' | 'convert' | 'activity' | 'shop' | 'policy' | 'more' = 'overview';
   convertStep = 1;
   showMoreLeadActions = false;
   duplicateHits: Array<Record<string, unknown>> = [];
@@ -463,6 +463,20 @@ export class AppComponent implements OnInit, OnDestroy {
     priority: 100,
   };
   insuranceSummary: InsuranceSummary | null = null;
+  /** Lead drawer — Issue policy (FEATURE_CRM_INSURANCE); does not replace ERP convert. */
+  issuePolicyForm = {
+    accountId: null as number | null,
+    contactId: null as number | null,
+    policyNumber: '',
+    productType: '',
+    insurerCode: '',
+    premiumAmount: null as number | null,
+    premiumFrequency: 'YEARLY',
+    startDate: '',
+    endDate: '',
+    activateAfterCreate: false,
+  };
+  lastIssuedPolicy: CrmPolicy | null = null;
 
   importFile: File | null = null;
   importResult: ImportResult | null = null;
@@ -1920,6 +1934,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.meetingWhen = '';
     this.convertStep = 1;
     this.showMoreLeadActions = false;
+    this.lastIssuedPolicy = null;
     this.syncEditLeadForm(lead);
     this.resetPartyConvertForm(lead);
     this.initQualificationFromLead(lead);
@@ -2355,6 +2370,12 @@ export class AppComponent implements OnInit, OnDestroy {
       error: () => (this.openTasks = []),
     });
     this.loadReportSchedules();
+    // Insurance KPIs only when FEATURE_CRM_INSURANCE modules are entitled (retail Insights unchanged otherwise).
+    if (this.can('policies') || this.can('renewals') || this.can('commission')) {
+      this.loadInsuranceSummary();
+    } else {
+      this.insuranceSummary = null;
+    }
   }
 
   showDashboardWidget(key: string): boolean {
@@ -3272,7 +3293,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadInsuranceSummary(): void {
-    if (!this.can('policies') && !this.can('commission')) {
+    if (!this.can('policies') && !this.can('commission') && !this.can('renewals')) {
       return;
     }
     this.api.insuranceSummary().subscribe({
@@ -3282,6 +3303,133 @@ export class AppComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.insuranceSummary = null;
+      },
+    });
+  }
+
+  /** Insurance KPI helpers for Insights (null-safe; number pipe–friendly). */
+  insuranceKpi(section: 'policies' | 'renewals' | 'commission', key: string): number {
+    const block = this.insuranceSummary?.[section];
+    if (!block || typeof block !== 'object') {
+      return 0;
+    }
+    const v = block[key];
+    const n = typeof v === 'number' ? v : Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  openIssuePolicy(): void {
+    if (!this.can('policies')) {
+      this.error = this.upgradeHint('Insurance policies');
+      return;
+    }
+    if (!this.selectedLead) {
+      this.error = 'Select a lead first';
+      return;
+    }
+    this.leadDrawerTab = 'policy';
+    this.showMoreLeadActions = false;
+    this.lastIssuedPolicy = null;
+    const lead = this.selectedLead;
+    const fromConvert =
+      this.lastPartyConvert && typeof this.lastPartyConvert['accountId'] === 'number'
+        ? (this.lastPartyConvert['accountId'] as number)
+        : null;
+    const contactFromConvert =
+      this.lastPartyConvert && typeof this.lastPartyConvert['contactId'] === 'number'
+        ? (this.lastPartyConvert['contactId'] as number)
+        : null;
+    this.issuePolicyForm = {
+      accountId: lead.accountId ?? fromConvert,
+      contactId: lead.contactId ?? contactFromConvert,
+      policyNumber: '',
+      productType: '',
+      insurerCode: '',
+      premiumAmount: lead.amount != null ? Number(lead.amount) : null,
+      premiumFrequency: 'YEARLY',
+      startDate: '',
+      endDate: '',
+      activateAfterCreate: false,
+    };
+    if (!this.accounts.length) {
+      this.loadAccounts();
+    }
+    this.error = '';
+  }
+
+  issuePolicyFromLead(): void {
+    if (!this.can('policies')) {
+      this.error = this.upgradeHint('Insurance policies');
+      return;
+    }
+    if (!this.selectedLead) {
+      this.error = 'Select a lead first';
+      return;
+    }
+    if (this.issuePolicyForm.accountId == null) {
+      this.error = 'Account is required — Convert to CRM first, or pick an existing account';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const body: Record<string, unknown> = {
+      accountId: this.issuePolicyForm.accountId,
+      leadId: this.selectedLead.id,
+      premiumFrequency: this.issuePolicyForm.premiumFrequency || 'YEARLY',
+    };
+    if (this.issuePolicyForm.contactId != null) {
+      body['contactId'] = this.issuePolicyForm.contactId;
+    }
+    if (this.issuePolicyForm.policyNumber.trim()) {
+      body['policyNumber'] = this.issuePolicyForm.policyNumber.trim();
+    }
+    if (this.issuePolicyForm.productType.trim()) {
+      body['productType'] = this.issuePolicyForm.productType.trim();
+    }
+    if (this.issuePolicyForm.insurerCode.trim()) {
+      body['insurerCode'] = this.issuePolicyForm.insurerCode.trim();
+    }
+    if (this.issuePolicyForm.premiumAmount != null) {
+      body['premiumAmount'] = this.issuePolicyForm.premiumAmount;
+    }
+    if (this.issuePolicyForm.startDate) {
+      body['startDate'] = this.issuePolicyForm.startDate;
+    }
+    if (this.issuePolicyForm.endDate) {
+      body['endDate'] = this.issuePolicyForm.endDate;
+      body['nextRenewalDate'] = this.issuePolicyForm.endDate;
+    }
+    if (this.selectedLead.ownerUserId) {
+      body['ownerUserId'] = this.selectedLead.ownerUserId;
+    }
+    const activate = this.issuePolicyForm.activateAfterCreate;
+    this.api.createPolicy(body).subscribe({
+      next: (created) => {
+        const finish = (policy: CrmPolicy) => {
+          this.busy = false;
+          this.lastIssuedPolicy = policy;
+          this.message = activate
+            ? `Policy #${policy.id} issued and activated from lead #${this.selectedLead!.id}`
+            : `Policy #${policy.id} draft issued from lead #${this.selectedLead!.id}`;
+          this.loadInsuranceSummary();
+          this.touchUi();
+        };
+        if (activate && created?.id != null) {
+          this.api.activatePolicy(created.id).subscribe({
+            next: (active) => finish(active),
+            error: (err) => {
+              this.busy = false;
+              this.lastIssuedPolicy = created;
+              this.setError(err, 'Policy created but activate failed');
+            },
+          });
+        } else {
+          finish(created);
+        }
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Issue policy failed');
       },
     });
   }
