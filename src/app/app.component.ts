@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
 import { CrmUiChangeService } from './core/crm-ui-change.service';
 import { CRM_UI } from './core/crm-ui.token';
 import { Router } from '@angular/router';
@@ -59,6 +59,10 @@ export interface DealKanbanColumn {
   selector: 'app-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
+  // Desk/shell templates were split out of this component; keep the shared SCSS
+  // global so chrome/nav/desk class selectors still apply (Emulated would scope
+  // them only to app.component.html and leave https://crm.sugamflow.com unstyled).
+  encapsulation: ViewEncapsulation.None,
   providers: [CrmUiChangeService, { provide: CRM_UI, useExisting: AppComponent }],
 })
 export class AppComponent implements OnInit, OnDestroy {
