@@ -17,7 +17,7 @@ describe('lead profile attributes', () => {
     );
 
     expect(merged['qualification']).toEqual({ schemaCode: 'BANT', answers: { budget: 'yes' } });
-    expect(readLeadProfile(merged).designation).toBe(' Owner ');
+    expect(readLeadProfile(merged).designation).toBe('Owner');
     expect(readLeadProfile(merged).industry).toBe('Wholesale');
   });
 

@@ -20,3 +20,24 @@ Opens on **http://localhost:4500** and proxies `/api` → `http://localhost:8095
 - **Quotes** — GST quotation (CGST+SGST vs IGST), share text, mark sent / accept
 
 Requires `crm-service` on port 8095 (profile `local`).
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) on push/PR:
+
+```bash
+npm ci
+npm run build
+npm test -- --browsers=ChromeHeadless --watch=false
+```
+
+After `crm-service` is running locally, optional API smoke (status + workspace bootstrap):
+
+```bash
+curl -sS http://localhost:8095/api/v1/crm/status | jq .
+curl -sS -X POST http://localhost:8095/api/v1/crm/workspaces/bootstrap \
+  -H 'Content-Type: application/json' -H 'X-Tenant-Id: demo-crm' \
+  -d '{"name":"Smoke workspace","templateCode":"GENERIC"}' | jq .
+```
+
+Full retail pilot flow: `crm-service/scripts/pilot-smoke.ps1` (PowerShell).
