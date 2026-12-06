@@ -1,0 +1,49 @@
+<header class="top">
+  <div class="brand">
+    <span class="mark">SF</span>
+    <div>
+      <h1>SugamFlow CRM</h1>
+      <p class="tag">Phase 5 · Sprint 7 — omnichannel WA/SMS/Email</p>
+    </div>
+  </div>
+  <div class="tenant-bar">
+    <label for="tenant">Tenant</label>
+    <input id="tenant" [(ngModel)]="ui.tenantDraft" name="tenant" placeholder="CRM-DEMO-01" />
+    <label for="shop">Shop</label>
+    <input
+      id="shop"
+      [(ngModel)]="ui.shopDraft"
+      name="shop"
+      placeholder="CRM-DEMO-01"
+      title="X-Shop-Id (use shopId string, e.g. CRM-DEMO-01)"
+    />
+    <button type="button" class="btn" (click)="ui.saveTenant()">Set</button>
+    <button type="button" class="btn" (click)="ui.showLogin = !ui.showLogin">Login</button>
+    <button type="button" class="btn ghost" *ngIf="ui.hasAuthToken" (click)="ui.logout()">Logout</button>
+    <button type="button" class="btn ghost" (click)="ui.refreshStatus()">Ping</button>
+  </div>
+</header>
+
+<section class="panel compact" *ngIf="ui.showLogin" style="margin: 0 1.25rem 0.75rem">
+  <h2>Auth login</h2>
+  <div class="row wrap">
+    <input [(ngModel)]="ui.loginShopId" name="loginShop" placeholder="shopId" />
+    <input [(ngModel)]="ui.loginUsername" name="loginUser" placeholder="username" />
+    <input type="password" [(ngModel)]="ui.loginPassword" name="loginPass" placeholder="password" />
+    <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.login()">Sign in</button>
+  </div>
+  <p class="hint">
+    Demo: shopId <code>CRM-DEMO-01</code> · user <code>demo</code> · password <code>Demo@2026</code>.
+    Uses auth-service POST /api/v1/auth/login (Bearer required for /api/v1/crm/**).
+  </p>
+  <div class="row wrap">
+    <input [(ngModel)]="ui.authUserDraft" name="authUser" placeholder="user id" style="max-width: 7rem" />
+    <input
+      [(ngModel)]="ui.authTokenDraft"
+      name="authTok"
+      placeholder="Bearer token (optional)"
+      style="min-width: 12rem"
+    />
+    <button type="button" class="btn" (click)="ui.saveAuth()">Save token</button>
+  </div>
+</section>

@@ -1,0 +1,165 @@
+<section class="panel compact">
+      <div class="row between wrap">
+        <h2>
+          Dashboard
+          <span class="badge" *ngIf="ui.dashboardScope">{{ ui.dashboardScope }}</span>
+        </h2>
+        <div class="row wrap">
+          <button type="button" class="btn" (click)="ui.loadInsights()">Refresh</button>
+          <button type="button" class="btn" (click)="ui.downloadAnalyticsExport()">Export CSV</button>
+          <button type="button" class="btn primary" (click)="ui.processSla()">Process SLA aging</button>
+        </div>
+      </div>
+      <p class="hint" *ngIf="ui.dashboardRolePack.length">
+        Role pack: {{ ui.dashboardRolePack.join(', ') }}
+      </p>
+      <div class="kpi-strip" *ngIf="ui.analytics">
+        <div class="kpi" *ngIf="ui.showDashboardWidget('openLeads')">
+          <span class="kpi-label">Open leads</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.openLeads }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.showDashboardWidget('hotLeads')">
+          <span class="kpi-label">Hot leads</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.hotLeads }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.showDashboardWidget('openDeals')">
+          <span class="kpi-label">Open deals</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.openDeals }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.showDashboardWidget('wonDeals')">
+          <span class="kpi-label">Won</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.wonDeals }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.showDashboardWidget('pipelineAmount')">
+          <span class="kpi-label">Pipeline ₹</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.pipelineAmount | number:'1.0-0' }}</strong>
+        </div>
+        <div class="kpi" *ngIf="ui.showDashboardWidget('overdueTasks')">
+          <span class="kpi-label">Overdue tasks</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.overdueTasks }}</strong>
+        </div>
+        <div class="kpi muted-kpi" *ngIf="ui.showDashboardWidget('lostDeals')">
+          <span class="kpi-label">Lost</span>
+          <strong class="kpi-value">{{ ui.dashboardKpis.lostDeals }}</strong>
+        </div>
+      </div>
+      <p class="hint" *ngIf="!ui.analytics">Load analytics to see role dashboard KPIs.</p>
+    </section>
+    <div class="grid-3">
+      <section class="panel" *ngIf="ui.showDashboardWidget('leadFunnel')">
+        <h2>Lead funnel</h2>
+        <ul class="member-list">
+          <li *ngFor="let row of ui.leadFunnel">
+            <strong>{{ row['stageName'] }}</strong>
+            <span class="muted">{{ row['count'] }}</span>
+          </li>
+          <li *ngIf="!ui.leadFunnel.length" class="muted">No lead data.</li>
+        </ul>
+      </section>
+      <section class="panel" *ngIf="ui.showDashboardWidget('leadSources')">
+        <h2>Lead sources</h2>
+        <ul class="member-list">
+          <li *ngFor="let row of ui.leadSources">
+            <strong>{{ row['sourceCode'] }}</strong>
+            <span class="muted">{{ row['count'] }}</span>
+          </li>
+          <li *ngIf="!ui.leadSources.length" class="muted">No sources yet.</li>
+        </ul>
+      </section>
+      <section class="panel" *ngIf="ui.showDashboardWidget('campaigns')">
+        <h2>Campaigns</h2>
+        <ul class="member-list">
+          <li *ngFor="let row of ui.campaignStats">
+            <strong>{{ row['campaignName'] }}</strong>
+            <span class="muted">{{ row['count'] }}</span>
+          </li>
+          <li *ngIf="!ui.campaignStats.length" class="muted">No campaign leads yet.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>UTM sources</h2>
+        <ul class="member-list">
+          <li *ngFor="let row of ui.utmSources">
+            <strong>{{ row['utmSource'] }}</strong>
+            <span class="muted">{{ row['count'] }}</span>
+          </li>
+          <li *ngIf="!ui.utmSources.length" class="muted">No UTM yet.</li>
+        </ul>
+      </section>
+      <section class="panel" *ngIf="ui.showDashboardWidget('dealFunnel')">
+        <h2>Open deal funnel</h2>
+        <ul class="member-list">
+          <li *ngFor="let row of ui.dealFunnel">
+            <strong>{{ row['stageName'] }}</strong>
+            <span class="muted">{{ row['count'] }} · ₹{{ row['amount'] }}</span>
+          </li>
+          <li *ngIf="!ui.dealFunnel.length" class="muted">No open deals.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Report schedules</h2>
+        <button type="button" class="btn" (click)="ui.loadReportSchedules()">Refresh</button>
+        <ul class="member-list">
+          <li *ngFor="let s of ui.reportSchedules">
+            <strong>{{ s['code'] }}</strong>
+            <span class="badge">{{ s['reportType'] }}</span>
+            <span class="muted">{{ s['frequency'] }} · {{ s['lastRunAt'] ? ($any(s['lastRunAt']) | date: 'short') : 'never' }}</span>
+            <button type="button" class="btn" (click)="ui.viewReportLastResult('' + s['code'])">Last result</button>
+          </li>
+          <li *ngIf="!ui.reportSchedules.length" class="muted">No schedules — save one from Ops.</li>
+        </ul>
+        <pre class="ai-result" *ngIf="ui.lastReportResult as lr">{{ lr | json }}</pre>
+      </section>
+    </div>
+    <div class="grid-3" *ngIf="ui.pipelineAnalytics && (ui.showDashboardWidget('agingBuckets') || ui.showDashboardWidget('velocityByStage'))">
+      <section class="panel" *ngIf="ui.showDashboardWidget('agingBuckets')">
+        <h2>Deal aging</h2>
+        <ul class="member-list">
+          <li *ngFor="let b of ui.pipelineRows('agingBuckets')">
+            <strong>{{ b['label'] }}</strong>
+            <span class="muted">{{ b['count'] }} · ₹{{ b['amount'] }}</span>
+          </li>
+        </ul>
+        <p class="hint">Avg days to won {{ ui.pipelineAnalytics['avgDaysToWon'] }} · lost {{ ui.pipelineAnalytics['avgDaysToLost'] }}</p>
+      </section>
+      <section class="panel">
+        <h2>Velocity by stage</h2>
+        <ul class="member-list">
+          <li *ngFor="let v of ui.pipelineRows('velocityByStage')">
+            <strong>{{ v['stageName'] }}</strong>
+            <span class="muted">{{ v['openCount'] }} open · avg {{ v['avgDaysInStage'] }}d</span>
+          </li>
+          <li *ngIf="!ui.pipelineRows('velocityByStage').length" class="muted">No open deals.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Won / lost reasons</h2>
+        <h3>Won</h3>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.pipelineRows('wonByReason')">
+            <strong>{{ r['reasonCode'] }}</strong>
+            <span class="muted">{{ r['count'] }} · ₹{{ r['amount'] }}</span>
+          </li>
+          <li *ngIf="!ui.pipelineRows('wonByReason').length" class="muted">No wins yet.</li>
+        </ul>
+        <h3>Lost</h3>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.pipelineRows('lostByReason')">
+            <strong>{{ r['reasonCode'] }}</strong>
+            <span class="muted">{{ r['count'] }} · ₹{{ r['amount'] }}</span>
+          </li>
+          <li *ngIf="!ui.pipelineRows('lostByReason').length" class="muted">No losses yet.</li>
+        </ul>
+      </section>
+    </div>
+    <section class="panel">
+      <h2>Open SLA tasks</h2>
+      <ul class="member-list">
+        <li *ngFor="let t of ui.openTasks">
+          <strong>{{ t['title'] }}</strong>
+          <span class="badge">{{ t['priority'] }}</span>
+          <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }}</span>
+        </li>
+        <li *ngIf="!ui.openTasks.length" class="muted">No open tasks — run Process SLA aging.</li>
+      </ul>
+    </section>

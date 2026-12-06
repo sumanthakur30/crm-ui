@@ -1,0 +1,59 @@
+<div class="grid-2">
+      <section class="panel">
+        <h2>Create campaign</h2>
+        <form class="form" (ngSubmit)="ui.createCampaign()">
+          <label>Code * <input required [(ngModel)]="ui.campaignForm.code" name="cCode" placeholder="GOOGLE_JUL" /></label>
+          <label>Name * <input required [(ngModel)]="ui.campaignForm.name" name="cName" /></label>
+          <label>Channel <input [(ngModel)]="ui.campaignForm.channel" name="cCh" /></label>
+          <div class="row wrap">
+            <label>utm_source <input [(ngModel)]="ui.campaignForm.utmSource" name="cUs" /></label>
+            <label>utm_medium <input [(ngModel)]="ui.campaignForm.utmMedium" name="cUm" /></label>
+            <label>utm_campaign <input [(ngModel)]="ui.campaignForm.utmCampaign" name="cUc" /></label>
+          </div>
+          <label>Landing URL <input [(ngModel)]="ui.campaignForm.landingUrl" name="cLand" /></label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Save campaign</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Simulate public capture</h2>
+        <p class="hint">POST /api/v1/crm/public/capture/&#123;publicKey&#125; — no X-Tenant-Id.</p>
+        <form class="form" (ngSubmit)="ui.runPublicCapture()">
+          <label>Public key
+            <select [(ngModel)]="ui.captureDemo.publicKey" name="capKey">
+              <option *ngFor="let c of ui.campaigns" [ngValue]="c.publicKey">{{ c.code }} · {{ c.publicKey }}</option>
+            </select>
+          </label>
+          <label>Title <input [(ngModel)]="ui.captureDemo.title" name="capTitle" /></label>
+          <label>Phone <input [(ngModel)]="ui.captureDemo.phone" name="capPhone" /></label>
+          <label>Email <input [(ngModel)]="ui.captureDemo.email" name="capEmail" /></label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy || !ui.campaigns.length">Capture lead</button>
+        </form>
+        <p class="hint">Inbound signing: {{ ui.inboundSigningEnabled ? 'on' : 'off' }} (adapters HMAC)</p>
+      </section>
+    </div>
+    <section class="panel">
+      <h2>Campaigns</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>UTM</th>
+              <th>Capture path</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of ui.campaigns">
+              <td>{{ c.code }}</td>
+              <td>{{ c.name }} <span class="badge">{{ c.status }}</span></td>
+              <td class="muted">{{ c.utmSource }}/{{ c.utmMedium }}/{{ c.utmCampaign }}</td>
+              <td class="muted">{{ c.capturePath }}</td>
+            </tr>
+            <tr *ngIf="!ui.campaigns.length">
+              <td colspan="4" class="empty">No campaigns yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>

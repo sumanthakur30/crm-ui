@@ -1,0 +1,127 @@
+<div class="row wrap" style="margin-bottom: 0.75rem">
+      <button type="button" class="btn" (click)="ui.loadMyDay()">Refresh</button>
+      <button type="button" class="btn" (click)="ui.processSla()">Process SLA aging</button>
+      <span class="muted" *ngIf="ui.myDay as d">{{ d['timezone'] }} · as of {{ $any(d['asOf']) | date: 'short' }}</span>
+    </div>
+    <section class="panel">
+      <div class="row between wrap">
+        <h2>Calendar <span class="muted">{{ ui.weekLabel }}</span></h2>
+        <div class="row wrap">
+          <button type="button" class="btn" [class.primary]="ui.calendarView === 'day'" (click)="ui.setCalendarView('day')">Day</button>
+          <button type="button" class="btn" [class.primary]="ui.calendarView === 'week'" (click)="ui.setCalendarView('week')">Week</button>
+          <button type="button" class="btn" [class.primary]="ui.calendarView === 'month'" (click)="ui.setCalendarView('month')">Month</button>
+          <button type="button" class="btn" (click)="ui.shiftCalendar(-1)">Previous</button>
+          <button type="button" class="btn" (click)="ui.loadCalendar()">Today</button>
+          <button type="button" class="btn" (click)="ui.shiftCalendar(1)">Next</button>
+        </div>
+      </div>
+      <div class="week-grid" [class.day-grid]="ui.calendarView === 'day'">
+        <article class="week-day" *ngFor="let day of ui.weekDays" [class.muted]="day['inRange'] === false">
+          <h3>{{ day['date'] }}</h3>
+          <p *ngFor="let task of ui.dayItems(day, 'tasks')">
+            <button type="button" class="text-btn" (click)="ui.openCalendarItem(task)">{{ task['title'] }}</button>
+            <span class="muted">{{ task['relatedType'] }}</span>
+            <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(task)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(task['id']))">Done</button>
+            <button type="button" class="btn" *ngIf="ui.isFollowUpTask(task) && ui.closingTaskId !== +$any(task['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(task)">Done</button>
+            <ng-container *ngTemplateOutlet="followClose; context: { $implicit: task }"></ng-container>
+          </p>
+          <p *ngFor="let meeting of ui.dayItems(day, 'meetings')">
+            <button type="button" class="text-btn" (click)="ui.openCalendarItem(meeting)">{{ meeting['title'] }}</button>
+            <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: meeting }"></ng-container>
+          </p>
+          <p class="muted" *ngIf="!ui.dayItems(day, 'tasks').length && !ui.dayItems(day, 'meetings').length">—</p>
+        </article>
+      </div>
+    </section>
+    <ng-template #meetingChange let-meeting>
+      <button type="button" class="btn" *ngIf="ui.movingMeetingId !== +meeting['id']" [disabled]="ui.busy" (click)="ui.beginMoveMeeting(meeting)">Move</button>
+      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.cancelMeeting(+$any(meeting['id']))">Cancel</button>
+      <span class="follow-close" *ngIf="ui.movingMeetingId === +meeting['id']">
+        <input type="datetime-local" [(ngModel)]="ui.meetingMoveWhen" [name]="'move-' + meeting['id']" />
+        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.saveMovedMeeting(+$any(meeting['id']))">Save time</button>
+      </span>
+    </ng-template>
+    <ng-template #followClose let-task>
+      <span class="follow-close" *ngIf="ui.closingTaskId === +task['id']">
+        <input type="date" [(ngModel)]="ui.followUpNextDate" [name]="'next-' + task['id']" />
+        <input type="text" [(ngModel)]="ui.followUpNote" [name]="'note-' + task['id']" placeholder="What happened" maxlength="500" />
+        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(task['id']))">Close follow-up</button>
+      </span>
+    </ng-template>
+    <div class="grid-3">
+      <section class="panel">
+        <h2>Overdue <span class="badge warn">{{ ui.myDayCount('overdueTasks') }}</span></h2>
+        <ul class="member-list">
+          <li *ngFor="let t of ui.myDayRows('overdueTasks')">
+            <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
+            <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }} · {{ $any(t['dueAt']) | date: 'short' }}</span>
+            <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
+            <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
+            <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
+          </li>
+          <li *ngIf="!ui.myDayRows('overdueTasks').length" class="muted">Nothing overdue.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Due today <span class="badge">{{ ui.myDayCount('dueToday') }}</span></h2>
+        <ul class="member-list">
+          <li *ngFor="let t of ui.myDayRows('dueToday')">
+            <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
+            <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }}</span>
+            <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
+            <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
+            <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
+          </li>
+          <li *ngIf="!ui.myDayRows('dueToday').length" class="muted">No tasks due today.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Meetings today <span class="badge">{{ ui.myDayCount('meetingsToday') }}</span></h2>
+        <ul class="member-list">
+          <li *ngFor="let m of ui.myDayRows('meetingsToday')">
+            <button type="button" class="text-btn" (click)="ui.openCalendarItem(m)"><strong>{{ m['title'] }}</strong></button>
+            <span class="muted">{{ $any(m['startsAt']) | date: 'shortTime' }} · {{ m['relatedType'] }} #{{ m['relatedId'] }}</span>
+            <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: m }"></ng-container>
+          </li>
+          <li *ngIf="!ui.myDayRows('meetingsToday').length" class="muted">No meetings scheduled today.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="grid-2">
+      <section class="panel">
+        <h2>Hot leads <span class="badge">{{ ui.myDayCount('hotLeads') }}</span></h2>
+        <ul class="member-list">
+          <li *ngFor="let L of ui.myDayRows('hotLeads')" class="clickable" (click)="ui.openMyDayLead(+$any(L['id']))">
+            <strong>#{{ L['id'] }} {{ L['title'] }}</strong>
+            <span class="badge">score {{ L['score'] }}</span>
+            <span class="muted">{{ L['displayName'] || L['companyName'] || '—' }}</span>
+          </li>
+          <li *ngIf="!ui.myDayRows('hotLeads').length" class="muted">
+            No open leads at/above score {{ ui.myDay?.['hotMinScore'] || ui.scoreBandForm.hotMin || 70 }}.
+          </li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Open approvals <span class="badge">{{ ui.myDayCount('openApprovals') }}</span></h2>
+        <ul class="member-list">
+          <li *ngFor="let a of ui.myDayRows('openApprovals')">
+            <strong>{{ a['title'] }}</strong>
+            <span class="muted">{{ a['objectType'] }} #{{ a['objectId'] }}</span>
+            <button type="button" class="btn" (click)="ui.decide(+$any(a['id']), true)">Approve</button>
+            <button type="button" class="btn ghost" (click)="ui.decide(+$any(a['id']), false)">Reject</button>
+          </li>
+          <li *ngIf="!ui.myDayRows('openApprovals').length" class="muted">No pending approvals.</li>
+        </ul>
+      </section>
+    </div>
+    <section class="panel">
+      <h2>Recent activities</h2>
+      <ul class="member-list">
+        <li *ngFor="let a of ui.myDayActivities">
+          <span class="badge">{{ a['type'] }}</span>
+          <strong>{{ a['title'] }}</strong>
+          <span class="muted">{{ a['relatedType'] }} #{{ a['relatedId'] }} · {{ $any(a['occurredAt']) | date: 'short' }}</span>
+        </li>
+        <li *ngIf="!ui.myDayActivities.length" class="muted">No recent tasks/meetings/calls/notes in window.</li>
+      </ul>
+    </section>

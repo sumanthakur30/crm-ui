@@ -1,0 +1,73 @@
+<div class="grid-2">
+      <section class="panel">
+        <h2>Create opportunity</h2>
+        <form class="form" (ngSubmit)="ui.createOpportunity()">
+          <label>Name * <input required [(ngModel)]="ui.oppForm.name" name="oppName" /></label>
+          <label>Amount
+            <input type="number" [(ngModel)]="ui.oppForm.amount" name="oppAmt" />
+          </label>
+          <label>Currency <input [(ngModel)]="ui.oppForm.currency" name="oppCur" /></label>
+          <label>Next follow-up
+            <input type="date" [(ngModel)]="ui.oppForm.nextFollowUpDate" name="oppFollowUp" />
+          </label>
+          <label>From lead
+            <select [(ngModel)]="ui.oppForm.leadId" name="oppLead" (ngModelChange)="ui.onOppLeadChange()">
+              <option [ngValue]="null">— optional —</option>
+              <option *ngFor="let l of ui.leads" [ngValue]="l.id">#{{ l.id }} {{ l.title }}</option>
+            </select>
+          </label>
+          <label>Account
+            <select [(ngModel)]="ui.oppForm.accountId" name="oppAcct">
+              <option [ngValue]="null">— optional —</option>
+              <option *ngFor="let a of ui.accounts" [ngValue]="a.id">{{ a.name }}</option>
+            </select>
+          </label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Create deal</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Deal pipeline</h2>
+        <p class="hint">Stages come from the industry template (DEALS / OPPORTUNITY pipeline).</p>
+        <div class="row">
+          <input [(ngModel)]="ui.searchQ" name="oq" placeholder="Search deals…" (keyup.enter)="ui.loadOpportunities()" />
+          <button type="button" class="btn" (click)="ui.loadOpportunities()">Search</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Deal board <span class="muted">({{ ui.totalOpps }})</span></h2>
+      <div class="kanban" *ngIf="ui.dealStages.length; else noDealStages">
+        <div class="column" *ngFor="let col of ui.dealKanbanColumns; trackBy: ui.trackByKanbanCol">
+          <header>
+            <h3>{{ col.stage.name }}</h3>
+            <span class="count">{{ col.opps.length }}</span>
+          </header>
+          <article
+            class="card"
+            *ngFor="let opp of col.opps; trackBy: ui.trackByOppId"
+            (click)="ui.openOpp(opp)"
+            [class.active]="ui.selectedOpp?.id === opp.id"
+          >
+            <strong>{{ opp.name }}</strong>
+            <p>{{ opp.currency || 'INR' }} {{ opp.amount ?? '—' }} · {{ opp.probability }}%</p>
+            <p class="muted">{{ opp.status }} · {{ ui.accountName(opp.accountId) }} · lead {{ opp.leadId || '—' }}</p>
+            <p class="muted" *ngIf="ui.dealFollowUp(opp) as due">Follow-up {{ due }}</p>
+            <p *ngIf="ui.oppFollowUpOverdue(opp)"><span class="badge warn">Follow-up overdue</span></p>
+            <div class="move" (click)="$event.stopPropagation()">
+              <select
+                [value]="opp.stageId"
+                (change)="ui.moveOpp(opp, +$any($event.target).value)"
+                [name]="'opp-stage-' + opp.id"
+              >
+                <option *ngFor="let s of ui.dealStages; trackBy: ui.trackById" [value]="s.id">{{ s.name }}</option>
+              </select>
+            </div>
+          </article>
+          <p class="empty" *ngIf="!col.opps.length">Empty</p>
+        </div>
+      </div>
+      <ng-template #noDealStages>
+        <p class="hint">Bootstrap (or re-bootstrap) with a template to seed the deal pipeline.</p>
+      </ng-template>
+    </section>

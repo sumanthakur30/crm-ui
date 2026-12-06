@@ -1,0 +1,95 @@
+<div class="grid-2">
+      <section class="panel">
+        <h2>Create case</h2>
+        <p class="hint">Minimal support ticket — gated by FEATURE_CRM_CASES (enterprise).</p>
+        <form class="form" (ngSubmit)="ui.createCase()">
+          <label>Subject * <input required [(ngModel)]="ui.caseForm.subject" name="caseSubject" /></label>
+          <label>Priority
+            <select [(ngModel)]="ui.caseForm.priority" name="casePri">
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+              <option value="URGENT">URGENT</option>
+            </select>
+          </label>
+          <label>Assigned to <input [(ngModel)]="ui.caseForm.assignedTo" name="caseAssignee" placeholder="user id" /></label>
+          <label>Related lead id <input type="number" [(ngModel)]="ui.caseForm.relatedLeadId" name="caseLead" /></label>
+          <label>Related deal id <input type="number" [(ngModel)]="ui.caseForm.relatedOpportunityId" name="caseOpp" /></label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Create</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Filter</h2>
+        <div class="row wrap">
+          <select [(ngModel)]="ui.caseFilterStatus" name="caseFilter" (ngModelChange)="ui.loadCases()">
+            <option value="">All</option>
+            <option value="OPEN">OPEN</option>
+            <option value="PENDING">PENDING</option>
+            <option value="RESOLVED">RESOLVED</option>
+            <option value="CLOSED">CLOSED</option>
+          </select>
+          <button type="button" class="btn" (click)="ui.loadCases()">Refresh</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Cases</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Id</th>
+              <th>Subject</th>
+              <th>Status</th>
+              <th>Priority</th>
+              <th>CSAT</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of ui.cases; trackBy: ui.trackById">
+              <td>{{ c.id }}</td>
+              <td>{{ c.subject }}</td>
+              <td><span class="badge">{{ c.status }}</span></td>
+              <td>{{ c.priority }}</td>
+              <td>
+                <span *ngIf="c.csatScore != null">{{ c.csatScore }}/5</span>
+                <span *ngIf="c.csatScore == null" class="muted">—</span>
+              </td>
+              <td>
+                <div class="row wrap">
+                  <button type="button" class="btn" (click)="ui.setCaseStatus(c, 'PENDING')">Pending</button>
+                  <button type="button" class="btn" (click)="ui.setCaseStatus(c, 'RESOLVED')">Resolve</button>
+                  <button type="button" class="btn" (click)="ui.setCaseStatus(c, 'CLOSED')">Close</button>
+                </div>
+                <div class="row wrap" *ngIf="c.csatScore == null" style="margin-top: 0.35rem">
+                  <select [(ngModel)]="ui.csatDraft[c.id].score" [name]="'csatScore' + c.id">
+                    <option [ngValue]="1">1</option>
+                    <option [ngValue]="2">2</option>
+                    <option [ngValue]="3">3</option>
+                    <option [ngValue]="4">4</option>
+                    <option [ngValue]="5">5</option>
+                  </select>
+                  <input [(ngModel)]="ui.csatDraft[c.id].comment" [name]="'csatComment' + c.id" placeholder="CSAT comment" />
+                  <button type="button" class="btn primary" (click)="ui.submitCsat(c)">Save CSAT</button>
+                </div>
+                <div class="row wrap" *ngIf="c.csatPublicPath" style="margin-top: 0.35rem">
+                  <input
+                    class="full"
+                    readonly
+                    [value]="c.csatPublicPath"
+                    [name]="'csatLink' + c.id"
+                    [title]="c.csatPublicPath"
+                  />
+                  <button type="button" class="btn" (click)="ui.copyCsatPublicLink(c)">Copy survey link</button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="!ui.cases.length">
+              <td colspan="6" class="muted">No cases yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>

@@ -1,10 +1,29 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
-import { CrmModuleRouteComponent } from './core/crm-module-route.component';
+import { AccountsDeskComponent } from './features/desks/accounts-desk.component';
+import { CampaignsDeskComponent } from './features/desks/campaigns-desk.component';
+import { CasesDeskComponent } from './features/desks/cases-desk.component';
+import { DealsDeskComponent } from './features/desks/deals-desk.component';
+import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
+import { HomeDeskComponent } from './features/desks/home-desk.component';
+import { InsightsDeskComponent } from './features/desks/insights-desk.component';
+import { LeadsDeskComponent } from './features/desks/leads-desk.component';
+import { OpsDeskComponent } from './features/desks/ops-desk.component';
+import { QuotesDeskComponent } from './features/desks/quotes-desk.component';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'home' },
-  { path: ':module', component: CrmModuleRouteComponent },
+  { path: 'home', component: HomeDeskComponent },
+  { path: 'leads', component: LeadsDeskComponent },
+  { path: 'deals', component: DealsDeskComponent },
+  { path: 'quotes', component: QuotesDeskComponent },
+  { path: 'insights', component: InsightsDeskComponent },
+  { path: 'accounts', component: AccountsDeskComponent },
+  { path: 'campaigns', component: CampaignsDeskComponent },
+  { path: 'cases', component: CasesDeskComponent },
+  { path: 'ops', component: OpsDeskComponent },
+  { path: 'enterprise', component: EnterpriseDeskComponent },
+  { path: '**', redirectTo: 'home' },
 ];
 
 @NgModule({

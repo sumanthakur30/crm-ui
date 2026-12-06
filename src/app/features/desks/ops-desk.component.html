@@ -1,0 +1,243 @@
+<section class="panel" *ngIf="ui.meters as m">
+      <h2>Usage meters</h2>
+      <p class="hint">
+        Seats {{ $any(m['seats'])?.used ?? 0 }} / {{ $any(m['seats'])?.limit ?? '∞' }}
+        · API {{ $any(m['apiCallsMonth'])?.used ?? 0 }} / {{ $any(m['apiCallsMonth'])?.limit ?? '∞' }}
+        ({{ $any(m['apiCallsMonth'])?.period }})
+        · AI {{ $any(m['aiCallsMonth'])?.used ?? 0 }} / {{ $any(m['aiCallsMonth'])?.limit ?? '∞' }}
+        · enforce {{ m['enforcementEnabled'] ? 'on' : 'off' }}
+      </p>
+      <div class="row wrap">
+        <label>Set seats used <input type="number" [(ngModel)]="ui.seatsDraft" name="seatsUsed" /></label>
+        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.saveSeatsMeter()">Save seats</button>
+      </div>
+    </section>
+    <div class="grid-2">
+      <section class="panel">
+        <h2>Forecast</h2>
+        <p class="hint" *ngIf="ui.forecast as f">
+          Open {{ f['openCount'] }} · Pipeline ₹{{ f['pipelineAmount'] }} · Weighted ₹{{ f['weightedForecast'] }}
+          · Commits ₹{{ f['commitTotal'] || 0 }}
+          · Gap ₹{{ f['gapCommitVsWeighted'] || 0 }}
+        </p>
+        <p class="hint" *ngIf="ui.forecast?.['managerHint']">{{ ui.forecast!['managerHint'] }}</p>
+        <p class="hint" *ngIf="ui.forecast?.['collaborative'] as c">
+          Collaborative: weighted {{ $any(c)['pipelineWeighted'] }} + commits {{ $any(c)['commitTotal'] }} =
+          {{ $any(c)['combined'] }}
+        </p>
+        <div class="form">
+          <label>Period (YYYY-MM)
+            <input [(ngModel)]="ui.forecastCommitForm.periodYm" name="fcPeriod" placeholder="2026-07" />
+          </label>
+          <label>Your commit amount
+            <input type="number" [(ngModel)]="ui.forecastCommitForm.amount" name="fcAmt" />
+          </label>
+          <label>Note <input [(ngModel)]="ui.forecastCommitForm.note" name="fcNote" /></label>
+          <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.saveForecastCommit()">
+            Upsert my commit
+          </button>
+        </div>
+        <ul class="member-list">
+          <li *ngFor="let c of ui.forecastCommits">
+            <strong>{{ c['userId'] }}</strong>
+            <span class="badge">₹{{ c['amount'] }}</span>
+            <span class="muted">{{ c['note'] || c['periodYm'] }}</span>
+          </li>
+          <li *ngIf="!ui.forecastCommits.length" class="muted">No commits for period yet.</li>
+        </ul>
+        <button type="button" class="btn" (click)="ui.loadOps()">Refresh ops</button>
+      </section>
+      <section class="panel">
+        <h2>Approvals</h2>
+        <p class="hint" *ngIf="!ui.can('approvals')">{{ ui.upgradeHint('Approvals') }}</p>
+        <ul class="member-list" *ngIf="ui.can('approvals'); else noApprovalsPlan">
+          <li *ngFor="let a of ui.approvals">
+            <strong>{{ a['title'] }}</strong>
+            <span class="badge">{{ a['status'] }}</span>
+            <button type="button" class="btn" (click)="ui.decide(+a['id']!, true)">Approve</button>
+            <button type="button" class="btn" (click)="ui.decide(+a['id']!, false)">Reject</button>
+          </li>
+          <li *ngIf="!ui.approvals.length" class="muted">No pending approvals — open a deal and request one.</li>
+        </ul>
+        <ng-template #noApprovalsPlan>
+          <p class="muted">Approvals require crm-professional or higher.</p>
+        </ng-template>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Stage automation</h2>
+      <p class="hint" *ngIf="!ui.can('automation')">{{ ui.upgradeHint('Automation') }}</p>
+      <ng-container *ngIf="ui.can('automation'); else noAutomationPlan">
+        <p class="hint">On stage move: CREATE_TASK, TIMELINE_NOTE, or ENROLL_SEQUENCE. Optional School rule-engine when enabled.</p>
+        <div class="row wrap">
+          <select [(ngModel)]="ui.stageRuleForm.objectType" name="autoObj">
+            <option value="LEAD">Lead</option>
+            <option value="OPPORTUNITY">Deal</option>
+          </select>
+          <input [(ngModel)]="ui.stageRuleForm.toStageCode" name="autoStage" placeholder="to stage code e.g. NEGOTIATION" />
+          <select [(ngModel)]="ui.stageRuleForm.actionType" name="autoAct">
+            <option value="CREATE_TASK">Create task</option>
+            <option value="TIMELINE_NOTE">Timeline note</option>
+            <option value="ENROLL_SEQUENCE">Enroll sequence</option>
+          </select>
+          <input
+            *ngIf="ui.stageRuleForm.actionType !== 'ENROLL_SEQUENCE'"
+            [(ngModel)]="ui.stageRuleForm.title"
+            name="autoTitle"
+            placeholder="Task title / note"
+          />
+          <select
+            *ngIf="ui.stageRuleForm.actionType === 'ENROLL_SEQUENCE'"
+            [(ngModel)]="ui.stageRuleForm.sequenceId"
+            name="autoSeq"
+          >
+            <option [ngValue]="null" disabled>Pick sequence</option>
+            <option *ngFor="let s of ui.sequences" [ngValue]="s.id">{{ s.code }} · {{ s.name }}</option>
+          </select>
+          <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.createStageRule()">Add rule</button>
+        </div>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.stageAutomationRules">
+            <strong>{{ r['objectType'] }} → {{ r['toStageCode'] || r['toStageId'] }}</strong>
+            <span class="badge">{{ r['actionType'] }}</span>
+            <span class="badge">{{ r['active'] ? 'ON' : 'OFF' }}</span>
+            <span class="muted">{{ r['actionConfig'] | json }}</span>
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.toggleStageRule(r)">
+              {{ r['active'] ? 'Disable' : 'Enable' }}
+            </button>
+          </li>
+          <li *ngIf="!ui.stageAutomationRules.length" class="muted">Loading defaults on first open…</li>
+        </ul>
+      </ng-container>
+      <ng-template #noAutomationPlan>
+        <p class="muted">Stage automation requires crm-professional or higher (FEATURE_CRM_AUTOMATION).</p>
+      </ng-template>
+    </section>
+
+    <section class="panel" *ngIf="ui.can('sequences')">
+      <h2>Sequence enrollments</h2>
+      <button type="button" class="btn" (click)="ui.loadSequenceEnrollments()">Refresh</button>
+      <ul class="member-list">
+        <li *ngFor="let e of ui.sequenceEnrollments">
+          <strong>#{{ e['id'] }}</strong>
+          <span class="badge">{{ e['status'] }}</span>
+          <span class="muted">seq {{ e['sequenceId'] }} · {{ e['channel'] }} · {{ e['recipient'] }} · step {{ e['currentStep'] }}</span>
+          <button type="button" class="btn" *ngIf="e['status'] === 'ACTIVE'" (click)="ui.actOnEnrollment(+$any(e['id']), 'pause')">Pause</button>
+          <button type="button" class="btn" *ngIf="e['status'] === 'PAUSED'" (click)="ui.actOnEnrollment(+$any(e['id']), 'resume')">Resume</button>
+          <button type="button" class="btn" *ngIf="e['status'] === 'FAILED'" (click)="ui.actOnEnrollment(+$any(e['id']), 'retry')">Retry</button>
+          <button
+            type="button"
+            class="btn ghost"
+            *ngIf="e['status'] === 'ACTIVE' || e['status'] === 'PAUSED' || e['status'] === 'FAILED'"
+            (click)="ui.actOnEnrollment(+$any(e['id']), 'cancel')"
+          >
+            Cancel
+          </button>
+        </li>
+        <li *ngIf="!ui.sequenceEnrollments.length" class="muted">No enrollments yet — enroll from a lead drawer.</li>
+      </ul>
+    </section>
+
+    <div class="grid-3">
+      <section class="panel">
+        <h2>Score rules</h2>
+        <p class="hint">Points applied when matching behavior events fire.</p>
+        <button type="button" class="btn" (click)="ui.reloadScoreRules()">Refresh</button>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.scoreRules">
+            <strong>{{ r['code'] }}</strong>
+            <span class="muted">{{ r['eventType'] }}</span>
+            <span class="badge" [class.warn]="!r['active']">{{ r['active'] ? 'ON' : 'OFF' }}</span>
+            <input
+              type="number"
+              style="width: 4rem"
+              [(ngModel)]="r['points']"
+              [name]="'pts' + r['id']"
+            />
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.saveScoreRulePoints(r)">Save</button>
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.toggleScoreRule(r)">
+              {{ r['active'] ? 'Disable' : 'Enable' }}
+            </button>
+          </li>
+          <li *ngIf="!ui.scoreRules.length" class="muted">No rules — ensure defaults from Ops load.</li>
+        </ul>
+        <div class="form" style="margin-top: 0.75rem">
+          <input [(ngModel)]="ui.scoreRuleDraft.code" name="srCode" placeholder="CODE" />
+          <input [(ngModel)]="ui.scoreRuleDraft.name" name="srName" placeholder="Name" />
+          <input [(ngModel)]="ui.scoreRuleDraft.eventType" name="srEvt" placeholder="EVENT_TYPE" />
+          <input type="number" [(ngModel)]="ui.scoreRuleDraft.points" name="srPts" />
+          <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.createScoreRule()">Add rule</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Hot / Warm / Cold</h2>
+        <p class="hint">My Day hot leads use Hot ≥ threshold.</p>
+        <label>
+          Hot min
+          <input type="number" [(ngModel)]="ui.scoreBandForm.hotMin" name="hotMin" />
+        </label>
+        <label>
+          Warm min
+          <input type="number" [(ngModel)]="ui.scoreBandForm.warmMin" name="warmMin" />
+        </label>
+        <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.saveScoreBands()">Save bands</button>
+        <p class="muted" *ngIf="ui.scoreBands as b">
+          Hot ≥ {{ b['hotMin'] }} · Warm ≥ {{ b['warmMin'] }} · else Cold
+        </p>
+      </section>
+      <section class="panel">
+        <h2>Qualification schemas</h2>
+        <p class="hint">Default BANT checklist; answers stored on the lead.</p>
+        <button type="button" class="btn" (click)="ui.loadQualificationSchemas()">Refresh</button>
+        <ul class="member-list">
+          <li *ngFor="let s of ui.qualificationSchemas">
+            <strong>{{ s['code'] }}</strong>
+            <span class="muted">{{ s['name'] }}</span>
+            <span class="badge">{{ s['active'] ? 'ON' : 'OFF' }}</span>
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.toggleQualificationSchema(s)">
+              {{ s['active'] ? 'Disable' : 'Enable' }}
+            </button>
+          </li>
+          <li *ngIf="!ui.qualificationSchemas.length" class="muted">No schemas loaded yet.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="grid-3" style="margin-top: 1rem">
+      <section class="panel">
+        <h2>Reports + ACL</h2>
+        <input [(ngModel)]="ui.reportCode" name="repCode" placeholder="DAILY_FUNNEL" />
+        <div class="row wrap">
+          <button type="button" class="btn" (click)="ui.scheduleReport()">Save schedule</button>
+          <button type="button" class="btn" (click)="ui.runReports()">Run due</button>
+          <button type="button" class="btn primary" (click)="ui.ensureAcl()">Ensure ACL</button>
+        </div>
+        <ul class="member-list">
+          <li *ngFor="let a of ui.fieldAcl">
+            <strong>{{ a['roleCode'] }}</strong>
+            <span class="muted">{{ a['objectType'] }}.{{ a['fieldName'] }} → {{ a['access'] }}</span>
+          </li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Inbound adapters</h2>
+        <select [(ngModel)]="ui.adapterProvider" name="adProv">
+          <option value="META">Meta</option>
+          <option value="GOOGLE">Google</option>
+          <option value="MISSED_CALL">Missed call</option>
+          <option value="CHATBOT">Chatbot</option>
+        </select>
+        <input [(ngModel)]="ui.adapterName" name="adName" placeholder="Name" />
+        <input [(ngModel)]="ui.adapterPhone" name="adPhone" placeholder="Phone" />
+        <p class="hint">Meta/Google use campaign public key when set on Campaigns tab.</p>
+        <p class="hint">Inbound signing: {{ ui.inboundSigningEnabled ? 'on' : 'off' }}</p>
+        <button type="button" class="btn primary" (click)="ui.runAdapter()">Ingest</button>
+        <ul class="member-list">
+          <li *ngFor="let e of ui.adapterEvents">
+            <strong>{{ e['provider'] }}</strong>
+            <span class="badge">{{ e['status'] }}</span>
+            <span class="muted">lead {{ e['leadId'] || '—' }}</span>
+          </li>
+        </ul>
+      </section>
+    </div>

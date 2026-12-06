@@ -1,0 +1,92 @@
+<div class="grid-2">
+      <section class="panel">
+        <h2>Create account</h2>
+        <form class="form" (ngSubmit)="ui.createAccount()">
+          <label>Name * <input required [(ngModel)]="ui.accountForm.name" name="aName" placeholder="Acme Pvt Ltd" /></label>
+          <label>GSTIN <input [(ngModel)]="ui.accountForm.gstin" name="aGstin" /></label>
+          <div class="row wrap">
+            <label>Phone <input [(ngModel)]="ui.accountForm.phone" name="aPhone" /></label>
+            <label>Email <input type="email" [(ngModel)]="ui.accountForm.email" name="aEmail" /></label>
+          </div>
+          <div class="row wrap">
+            <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
+            <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
+          </div>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Save account</button>
+        </form>
+      </section>
+      <section class="panel">
+        <h2>Add contact</h2>
+        <p class="hint" *ngIf="!ui.selectedAccount">Select an account from the list below.</p>
+        <form class="form" *ngIf="ui.selectedAccount as acct" (ngSubmit)="ui.createContact()">
+          <p class="hint">Under <strong>{{ acct.name }}</strong></p>
+          <label>Name * <input required [(ngModel)]="ui.contactForm.displayName" name="ctName" /></label>
+          <label>Title <input [(ngModel)]="ui.contactForm.title" name="ctTitle" placeholder="Purchase Manager" /></label>
+          <label>Phone <input [(ngModel)]="ui.contactForm.phone" name="ctPhone" /></label>
+          <label>Email <input type="email" [(ngModel)]="ui.contactForm.email" name="ctEmail" /></label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Save contact</button>
+        </form>
+      </section>
+    </div>
+    <div class="grid-2">
+      <section class="panel">
+        <h2>Accounts</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>GSTIN</th>
+                <th>Phone</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let a of ui.accounts; trackBy: ui.trackById"
+                class="clickable"
+                [class.selected]="ui.selectedAccount?.id === a.id"
+                (click)="ui.selectAccount(a)"
+              >
+                <td>{{ a.name }}</td>
+                <td class="muted">{{ a.gstin || '—' }}</td>
+                <td>{{ a.phone || '—' }}</td>
+                <td class="muted">{{ a.stateCode || '—' }} {{ a.pincode || '' }}</td>
+              </tr>
+              <tr *ngIf="!ui.accounts.length">
+                <td colspan="4" class="muted">No accounts yet — create one for B2B selling.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Contacts {{ ui.selectedAccount ? '· ' + ui.selectedAccount.name : '' }}</h2>
+        <div class="table-wrap" *ngIf="ui.selectedAccount; else pickAccount">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Title</th>
+                <th>Phone</th>
+                <th>Email</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let c of ui.contacts; trackBy: ui.trackById">
+                <td>{{ c.displayName }}</td>
+                <td class="muted">{{ c.title || '—' }}</td>
+                <td>{{ c.phone || '—' }}</td>
+                <td class="muted">{{ c.email || '—' }}</td>
+              </tr>
+              <tr *ngIf="!ui.contacts.length">
+                <td colspan="4" class="muted">No contacts on this account.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ng-template #pickAccount>
+          <p class="hint">Select an account to view hierarchy contacts and 360 summary.</p>
+        </ng-template>
+      </section>
+    </div>

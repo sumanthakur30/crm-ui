@@ -1,0 +1,148 @@
+<div class="grid-2">
+      <section class="panel">
+        <h2>Enterprise settings</h2>
+        <div class="form" *ngIf="ui.enterpriseSettings as es; else loadEnt">
+          <label>
+            Data residency
+            <select [(ngModel)]="ui.enterpriseForm.dataResidency" name="residency">
+              <option value="IN">IN</option>
+              <option value="EU">EU</option>
+              <option value="US">US</option>
+              <option value="APAC">APAC</option>
+              <option value="GLOBAL">GLOBAL</option>
+            </select>
+          </label>
+          <label>
+            Preferred language
+            <select [(ngModel)]="ui.enterpriseForm.preferredLanguage" name="prefLang">
+              <option value="en">en</option>
+              <option value="hi">hi</option>
+              <option value="ta">ta</option>
+              <option value="te">te</option>
+            </select>
+          </label>
+          <label class="check">
+            <input type="checkbox" [(ngModel)]="ui.enterpriseForm.aiEnabled" name="aiEn" /> AI enabled
+          </label>
+          <label class="check">
+            <input type="checkbox" [(ngModel)]="ui.enterpriseForm.auditExportEnabled" name="audEn" /> Audit export
+          </label>
+          <label class="check">
+            <input type="checkbox" [(ngModel)]="ui.enterpriseForm.ssoEnabled" name="ssoEn" /> SSO enabled
+          </label>
+          <input [(ngModel)]="ui.enterpriseForm.ssoProvider" name="ssoProv" placeholder="SAML / OIDC provider" />
+          <input [(ngModel)]="ui.enterpriseForm.ssoMetadataUrl" name="ssoMeta" placeholder="SSO metadata URL" />
+          <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.saveEnterprise()">Save settings</button>
+          <p class="hint" *ngIf="ui.ssoNote">{{ ui.ssoNote }}</p>
+          <p class="hint">Inbound signing: {{ ui.inboundSigningEnabled ? 'on' : 'off' }}</p>
+          <p class="hint" *ngIf="ui.ssoHandshake as hs">
+            SSO handshake: {{ hs['handshake'] }} · provider {{ hs['provider'] }} ·
+            enabled {{ hs['enabled'] }}
+          </p>
+          <div class="row wrap">
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.beginSsoHandshake()">
+              Begin handshake
+            </button>
+            <a *ngIf="ui.ssoAuthorizeUrl" class="btn primary" [href]="ui.ssoAuthorizeUrl" target="_blank" rel="noopener">
+              Open authorize URL
+            </a>
+          </div>
+          <p class="hint" *ngIf="ui.meters as m">
+            Meters · seats {{ $any(m['seats'])?.used ?? 0 }}/{{ $any(m['seats'])?.limit ?? '∞' }}
+            · API {{ $any(m['apiCallsMonth'])?.used ?? 0 }}/{{ $any(m['apiCallsMonth'])?.limit ?? '∞' }}
+            · AI {{ $any(m['aiCallsMonth'])?.used ?? 0 }}/{{ $any(m['aiCallsMonth'])?.limit ?? '∞' }}
+          </p>
+        </div>
+        <ng-template #loadEnt>
+          <button type="button" class="btn" (click)="ui.loadEnterprise()">Load settings</button>
+        </ng-template>
+      </section>
+      <section class="panel">
+        <h2>Territories (labs)</h2>
+        <p class="hint">Read-only V21 scaffold — assignment engine deferred.</p>
+        <button type="button" class="btn" (click)="ui.loadTerritories()">Refresh</button>
+        <ul class="member-list">
+          <li *ngFor="let t of ui.territories">
+            <strong>{{ t['code'] }}</strong>
+            <span class="muted">{{ t['name'] }} · {{ t['regionCode'] || '—' }}</span>
+          </li>
+          <li *ngIf="!ui.territories.length" class="muted">No territories seeded yet.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Audit export</h2>
+        <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.runAuditExport()">Export now (JSON)</button>
+        <ul class="member-list">
+          <li *ngFor="let j of ui.auditExports">
+            <strong>#{{ j['id'] }}</strong>
+            <span class="badge">{{ j['status'] }}</span>
+            <span class="muted">{{ j['rowCount'] }} rows · {{ $any(j['createdAt']) | date: 'short' }}</span>
+          </li>
+          <li *ngIf="!ui.auditExports.length" class="muted">No exports yet.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Duplicate rules (leads)</h2>
+        <p class="hint">Match phone / email / GSTIN when finding duplicates. GSTIN defaults off.</p>
+        <button type="button" class="btn" (click)="ui.loadDuplicateRules()">Refresh</button>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.duplicateRules">
+            <strong>{{ r['code'] }}</strong>
+            <span class="muted">{{ r['matchField'] }} · {{ r['normalizeMode'] }} · w{{ r['weight'] }}</span>
+            <span class="badge">{{ r['enabled'] ? 'ON' : 'OFF' }}</span>
+            <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.toggleDuplicateRule(r)">
+              {{ r['enabled'] ? 'Disable' : 'Enable' }}
+            </button>
+          </li>
+          <li *ngIf="!ui.duplicateRules.length" class="muted">No rules loaded yet.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="grid-2">
+      <section class="panel">
+        <h2>AI assist</h2>
+        <p class="hint">Uses selected lead (#{{ ui.selectedLead?.id || 'none' }}) and preferred language.</p>
+        <p class="hint" *ngIf="ui.aiStatusInfo as st">
+          Provider {{ st['provider'] }} · model {{ st['modelCode'] }}
+          · {{ st['enabled'] ? 'enabled' : 'disabled' }}
+          · HTTP {{ st['httpConfigured'] ? 'ready' : 'n/a' }}
+        </p>
+        <p class="hint" *ngIf="!ui.aiStatusInfo && ui.aiProviderLabel">Workspace AI provider: {{ ui.aiProviderLabel }}</p>
+        <button type="button" class="btn" [disabled]="!ui.can('ai')" (click)="ui.loadAiStatus()">Refresh AI status</button>
+        <div class="row wrap">
+          <button type="button" class="btn" [disabled]="!ui.selectedLead" (click)="ui.runAi('summarize')">Summarize</button>
+          <button type="button" class="btn" [disabled]="!ui.selectedLead" (click)="ui.runAi('nba')">NBA</button>
+          <button type="button" class="btn" [disabled]="!ui.selectedLead" (click)="ui.runAi('score')">Explain score</button>
+          <button type="button" class="btn" [disabled]="!ui.selectedLead" (click)="ui.runAi('churn')">Churn/upsell</button>
+          <button type="button" class="btn" [disabled]="!ui.selectedLead" (click)="ui.runAi('draft')">Draft WA</button>
+        </div>
+        <div class="row wrap" style="margin-top: 0.75rem">
+          <button type="button" class="btn" [disabled]="!ui.selectedOpp" (click)="ui.runWinPredict()">Win predict (deal)</button>
+          <button type="button" class="btn" (click)="ui.runOcrDemo()">OCR card demo</button>
+        </div>
+        <textarea
+          class="full"
+          rows="2"
+          [(ngModel)]="ui.copilotQuestion"
+          name="copilotQ"
+          placeholder="Ask copilot…"
+        ></textarea>
+        <button type="button" class="btn primary" (click)="ui.runCopilot()">Ask copilot</button>
+        <div class="ai-result" *ngIf="ui.lastInsight as ins">
+          <strong>{{ ins['title'] }}</strong>
+          <span class="badge">{{ ins['insightType'] }} · {{ ins['confidence'] }}</span>
+          <pre>{{ ins['body'] }}</pre>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Recent insights</h2>
+        <button type="button" class="btn" [disabled]="!ui.selectedLead" (click)="ui.loadLeadInsights()">Refresh for lead</button>
+        <ul class="member-list">
+          <li *ngFor="let ins of ui.aiInsights" class="clickable" (click)="ui.lastInsight = ins">
+            <strong>{{ ins['insightType'] }}</strong>
+            <span class="muted">{{ ins['title'] }}</span>
+          </li>
+          <li *ngIf="!ui.aiInsights.length" class="muted">Open a lead, then run AI actions.</li>
+        </ul>
+      </section>
+    </div>

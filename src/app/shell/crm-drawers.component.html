@@ -1,0 +1,765 @@
+<!-- Lead detail drawer -->
+<aside class="drawer" *ngIf="ui.selectedLead as lead">
+  <div class="drawer-head">
+    <div>
+      <h2>{{ lead.title }}</h2>
+      <p class="muted">{{ lead.companyName || lead.displayName || 'No company' }} · {{ lead.ownerUserId || 'Unassigned' }}</p>
+      <div class="row wrap lead-badges">
+        <span class="badge">{{ lead.status }}</span>
+        <span class="badge">{{ ui.stageName(lead.stageId) }}</span>
+        <span [class]="ui.scoreBandClass(lead.scoreBand)">{{ lead.score }} — {{ lead.scoreBand || '—' }}</span>
+        <span class="badge" *ngIf="lead.priority">{{ lead.priority }}</span>
+      </div>
+    </div>
+    <button type="button" class="btn ghost" (click)="ui.closeLead()">Close</button>
+  </div>
+
+  <div class="row wrap lead-actions">
+    <button type="button" class="btn primary" (click)="ui.openConvertWizard()">Convert to CRM</button>
+    <button type="button" class="btn" (click)="ui.leadDrawerTab = 'activity'">Log call</button>
+    <button type="button" class="btn" (click)="ui.leadDrawerTab = 'activity'">Add note</button>
+    <button type="button" class="btn" (click)="ui.leadDrawerTab = 'activity'">Book meeting</button>
+    <button type="button" class="btn ghost" (click)="ui.showMoreLeadActions = !ui.showMoreLeadActions">More</button>
+  </div>
+  <div class="more-menu" *ngIf="ui.showMoreLeadActions">
+    <button type="button" class="btn" (click)="ui.rescoreSelected()">Rescore</button>
+    <button type="button" class="btn" (click)="ui.findDuplicates(); ui.leadDrawerTab = 'more'">Find duplicates</button>
+    <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? 'Write a short summary of this lead' : ui.upgradeHint('AI')" (click)="ui.runAi('summarize'); ui.leadDrawerTab = 'more'">AI summary</button>
+    <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? 'Suggest the next sales action' : ui.upgradeHint('AI')" (click)="ui.runAi('nba'); ui.leadDrawerTab = 'more'">Next best action</button>
+    <button type="button" class="btn" (click)="ui.leadDrawerTab = 'shop'">Convert to shop</button>
+  </div>
+
+  <div class="row wrap drawer-tabs">
+    <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'overview'" (click)="ui.leadDrawerTab = 'overview'">Overview</button>
+    <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'convert'" (click)="ui.openConvertWizard()">Convert</button>
+    <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'activity'" (click)="ui.leadDrawerTab = 'activity'">Activity</button>
+    <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'shop'" (click)="ui.leadDrawerTab = 'shop'">Shop</button>
+    <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'more'" (click)="ui.leadDrawerTab = 'more'">More</button>
+  </div>
+
+  <ng-container *ngIf="ui.leadDrawerTab === 'overview'">
+  <dl class="meta" *ngIf="!ui.editingLead">
+    <div><dt>Contact</dt><dd>{{ lead.displayName || '—' }}</dd></div>
+    <div><dt>Company</dt><dd>{{ lead.companyName || '—' }}</dd></div>
+    <div><dt>Account</dt><dd>{{ ui.accountName(lead.accountId) }}</dd></div>
+    <div><dt>Phone</dt><dd>{{ lead.phone || '—' }}</dd></div>
+    <div><dt>Email</dt><dd>{{ lead.email || '—' }}</dd></div>
+    <div><dt>Owner</dt><dd>{{ lead.ownerUserId || 'Unassigned' }}</dd></div>
+    <div><dt>Designation</dt><dd>{{ ui.leadProfile(lead).designation || '—' }}</dd></div>
+    <div><dt>Industry</dt><dd>{{ ui.leadProfile(lead).industry || '—' }}</dd></div>
+    <div><dt>Location</dt><dd>{{ ui.leadProfile(lead).location || '—' }}</dd></div>
+    <div><dt>Requirements</dt><dd>{{ ui.leadProfile(lead).requirements || '—' }}</dd></div>
+    <div><dt>Expected purchase</dt><dd>{{ ui.leadProfile(lead).expectedPurchaseDate || '—' }}</dd></div>
+    <div>
+      <dt>Next follow-up</dt>
+      <dd>
+        {{ ui.leadProfile(lead).nextFollowUpDate || '—' }}
+        <span class="badge warn" *ngIf="ui.followUpOverdue(lead)">Overdue</span>
+        <span class="muted" *ngIf="ui.lastFollowUpOn(lead)"> · completed {{ ui.lastFollowUpOn(lead) }}</span>
+      </dd>
+    </div>
+    <div><dt>Source</dt><dd>{{ ui.sourceLabel(lead.sourceCode) }}</dd></div>
+    <div><dt>Campaign</dt><dd>{{ ui.campaignName(lead.campaignId) }}</dd></div>
+    <div><dt>UTM</dt><dd>{{ lead.utmSource || '—' }} / {{ lead.utmMedium || '—' }} / {{ lead.utmCampaign || '—' }}</dd></div>
+  </dl>
+
+  <section>
+    <div class="row between wrap">
+      <h3>Lead details</h3>
+      <button type="button" class="btn" *ngIf="!ui.editingLead" (click)="ui.startEditLead()">Edit</button>
+    </div>
+    <form class="form" *ngIf="ui.editingLead" (ngSubmit)="ui.saveLeadEdit()">
+      <label>Title * <input required [(ngModel)]="ui.editLeadForm.title" name="editTitle" /></label>
+      <label>Contact name <input [(ngModel)]="ui.editLeadForm.displayName" name="editDisplay" /></label>
+      <label>Company <input [(ngModel)]="ui.editLeadForm.companyName" name="editCompany" /></label>
+      <label>Phone <input [(ngModel)]="ui.editLeadForm.phone" name="editPhone" /></label>
+      <label>Email <input type="email" [(ngModel)]="ui.editLeadForm.email" name="editEmail" /></label>
+      <div class="row wrap">
+        <label>Designation <input [(ngModel)]="ui.editLeadForm.profile.designation" name="editDesignation" /></label>
+        <label>Industry <input [(ngModel)]="ui.editLeadForm.profile.industry" name="editIndustry" /></label>
+      </div>
+      <label>Location <input [(ngModel)]="ui.editLeadForm.profile.location" name="editLocation" /></label>
+      <label>Requirements <textarea [(ngModel)]="ui.editLeadForm.profile.requirements" name="editRequirements" rows="2"></textarea></label>
+      <div class="row wrap">
+        <label>Expected purchase
+          <input type="date" [(ngModel)]="ui.editLeadForm.profile.expectedPurchaseDate" name="editExpectedPurchase" />
+        </label>
+        <label>Next follow-up
+          <input type="date" [(ngModel)]="ui.editLeadForm.profile.nextFollowUpDate" name="editNextFollowUp" />
+        </label>
+      </div>
+      <label>Source
+        <select [(ngModel)]="ui.editLeadForm.sourceCode" name="editSource">
+          <option value="">—</option>
+          <option
+            *ngIf="ui.editLeadForm.sourceCode && !ui.isKnownSource(ui.editLeadForm.sourceCode)"
+            [value]="ui.editLeadForm.sourceCode"
+          >{{ ui.editLeadForm.sourceCode }}</option>
+          <option *ngFor="let s of ui.leadSourceOptions" [value]="s.code">{{ s.label }}</option>
+        </select>
+      </label>
+      <label>
+        Priority
+        <select [(ngModel)]="ui.editLeadForm.priority" name="editPriority">
+          <option value="LOW">LOW</option>
+          <option value="MEDIUM">MEDIUM</option>
+          <option value="HIGH">HIGH</option>
+          <option value="HOT">HOT</option>
+        </select>
+      </label>
+      <label>
+        Status
+        <select [(ngModel)]="ui.editLeadForm.status" name="editStatus">
+          <option value="OPEN">OPEN</option>
+          <option value="QUALIFIED">QUALIFIED</option>
+          <option value="CONVERTED">CONVERTED</option>
+          <option value="LOST">LOST</option>
+          <option value="DUPLICATE">DUPLICATE</option>
+        </select>
+      </label>
+      <div class="row wrap">
+        <button type="submit" class="btn primary" [disabled]="ui.busy">Save</button>
+        <button type="button" class="btn ghost" (click)="ui.cancelEditLead()">Cancel</button>
+      </div>
+    </form>
+  </section>
+  </ng-container>
+
+  <section *ngIf="ui.leadDrawerTab === 'convert'">
+    <h3>Convert to CRM</h3>
+    <p class="hint">Account, then contact, then an optional deal. This does not create a shop customer. Use the Shop tab for that.</p>
+    <ol class="wizard-steps">
+      <li [class.active]="ui.convertStep === 1">1 Account</li>
+      <li [class.active]="ui.convertStep === 2">2 Contact</li>
+      <li [class.active]="ui.convertStep === 3">3 Opportunity</li>
+      <li [class.active]="ui.convertStep === 4">4 Confirm</li>
+    </ol>
+
+    <ng-container *ngIf="ui.convertStep === 1">
+      <label>
+        Account
+        <select
+          [(ngModel)]="ui.partyConvertForm.accountMode"
+          name="pcAcctMode"
+          (ngModelChange)="ui.onPartyAccountModeChange()"
+        >
+          <option value="CREATE">Create new</option>
+          <option value="EXISTING">Existing</option>
+        </select>
+      </label>
+      <ng-container *ngIf="ui.partyConvertForm.accountMode === 'CREATE'">
+        <input class="full" [(ngModel)]="ui.partyConvertForm.accountName" name="pcAcctName" placeholder="Account name" />
+        <div class="row wrap">
+          <input [(ngModel)]="ui.partyConvertForm.accountGstin" name="pcGstin" placeholder="GSTIN" />
+          <input [(ngModel)]="ui.partyConvertForm.accountPhone" name="pcAcctPhone" placeholder="Phone" />
+          <input [(ngModel)]="ui.partyConvertForm.accountEmail" name="pcAcctEmail" placeholder="Email" />
+        </div>
+      </ng-container>
+      <select
+        *ngIf="ui.partyConvertForm.accountMode === 'EXISTING'"
+        class="full"
+        [(ngModel)]="ui.partyConvertForm.accountId"
+        name="pcAcctId"
+        (ngModelChange)="ui.onPartyAccountPicked()"
+      >
+        <option [ngValue]="null" disabled>Pick account</option>
+        <option *ngFor="let a of ui.accounts" [ngValue]="a.id">{{ a.name }}</option>
+      </select>
+    </ng-container>
+
+    <ng-container *ngIf="ui.convertStep === 2">
+      <label>
+        Contact
+        <select [(ngModel)]="ui.partyConvertForm.contactMode" name="pcCtMode">
+          <option value="CREATE">Create new</option>
+          <option value="EXISTING">Existing</option>
+          <option value="NONE">Skip</option>
+        </select>
+      </label>
+      <ng-container *ngIf="ui.partyConvertForm.contactMode === 'CREATE'">
+        <input class="full" [(ngModel)]="ui.partyConvertForm.contactName" name="pcCtName" placeholder="Contact name" />
+        <div class="row wrap">
+          <input [(ngModel)]="ui.partyConvertForm.contactTitle" name="pcCtTitle" placeholder="Title" />
+          <input [(ngModel)]="ui.partyConvertForm.contactPhone" name="pcCtPhone" placeholder="Phone" />
+          <input [(ngModel)]="ui.partyConvertForm.contactEmail" name="pcCtEmail" placeholder="Email" />
+        </div>
+      </ng-container>
+      <select
+        *ngIf="ui.partyConvertForm.contactMode === 'EXISTING'"
+        class="full"
+        [(ngModel)]="ui.partyConvertForm.contactId"
+        name="pcCtId"
+      >
+        <option [ngValue]="null" disabled>Pick contact</option>
+        <option *ngFor="let c of ui.leadContacts" [ngValue]="c.id">{{ c.displayName }}</option>
+      </select>
+    </ng-container>
+
+    <ng-container *ngIf="ui.convertStep === 3">
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="ui.partyConvertForm.createOpportunity" name="pcOpp" /> Create opportunity
+      </label>
+      <ng-container *ngIf="ui.partyConvertForm.createOpportunity">
+        <input class="full" [(ngModel)]="ui.partyConvertForm.oppName" name="pcOppName" placeholder="Opportunity name" />
+        <input type="number" [(ngModel)]="ui.partyConvertForm.oppAmount" name="pcOppAmt" placeholder="Amount" />
+      </ng-container>
+      <p class="hint" *ngIf="!ui.partyConvertForm.createOpportunity">No deal will be opened. You can add one later from Deals.</p>
+    </ng-container>
+
+    <ng-container *ngIf="ui.convertStep === 4">
+      <dl class="meta">
+        <div><dt>Account</dt><dd>{{ ui.convertAccountSummary() }}</dd></div>
+        <div><dt>Contact</dt><dd>{{ ui.convertContactSummary() }}</dd></div>
+        <div><dt>Opportunity</dt><dd>{{ ui.partyConvertForm.createOpportunity ? (ui.partyConvertForm.oppName || 'New deal') : 'None' }}</dd></div>
+        <div *ngIf="ui.partyConvertForm.createOpportunity"><dt>Amount</dt><dd>{{ ui.partyConvertForm.oppAmount != null ? ui.partyConvertForm.oppAmount : '—' }}</dd></div>
+      </dl>
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="ui.partyConvertForm.markLeadConverted" name="pcMark" /> Mark lead CONVERTED
+      </label>
+      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.createOpportunity(lead)">Quick opportunity only</button>
+    </ng-container>
+
+    <div class="row wrap">
+      <button type="button" class="btn ghost" *ngIf="ui.convertStep > 1" (click)="ui.convertStepBack()">Back</button>
+      <button type="button" class="btn" *ngIf="ui.convertStep < 4" (click)="ui.convertStepNext()">Next</button>
+      <button type="button" class="btn primary" *ngIf="ui.convertStep === 4" [disabled]="ui.busy" (click)="ui.convertLeadToCrmParty()">
+        Convert lead
+      </button>
+    </div>
+    <p class="hint" *ngIf="ui.lastPartyConvert as pc">
+      Last: {{ pc['status'] }} · account {{ pc['accountId'] || '—' }}
+      <span *ngIf="pc['contactId']"> · contact {{ pc['contactId'] }}</span>
+      <span *ngIf="pc['opportunityId']"> · opp {{ pc['opportunityId'] }}</span>
+    </p>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'activity'">
+    <h3>Log a call</h3>
+    <div class="row wrap">
+      <input [(ngModel)]="ui.callForm.phone" name="callPhone" [placeholder]="lead.phone || 'phone'" />
+      <input type="number" [(ngModel)]="ui.callForm.durationSec" name="callDur" />
+      <button type="button" class="btn primary" (click)="ui.logCallSelected()">Log call</button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="ui.ctiEnabled"
+        [disabled]="ui.busy || !(ui.callForm.phone || lead.phone)"
+        (click)="ui.clickToDialSelected()"
+      >
+        Call
+      </button>
+    </div>
+    <h3>Book a meeting</h3>
+    <div class="row wrap">
+      <input [(ngModel)]="ui.meetingTitle" name="meetingTitle" placeholder="Title" />
+      <input type="datetime-local" [(ngModel)]="ui.meetingWhen" name="meetingWhen" />
+      <button type="button" class="btn" [disabled]="ui.busy || !ui.meetingWhen" (click)="ui.bookMeetingSelected()">Book meeting</button>
+    </div>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'more'">
+    <h3>AI assistant</h3>
+    <p class="hint">Summary, next action, rescore, and duplicate check. Each action explains itself on the button.</p>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.rescoreSelected()" title="Recalculate the numeric score and Cold / Warm / Hot band">Rescore</button>
+      <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? 'Suggest the next sales action' : ui.upgradeHint('AI')" (click)="ui.runAi('nba')">Next best action</button>
+      <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? 'Write a short summary of this lead' : ui.upgradeHint('AI')" (click)="ui.runAi('summarize')">AI summary</button>
+      <button type="button" class="btn" (click)="ui.findDuplicates()" title="Find other leads that look like this one">Find duplicates</button>
+    </div>
+    <ul class="member-list" *ngIf="ui.duplicateHits.length">
+      <li *ngFor="let d of ui.duplicateHits">
+        <strong>#{{ d['id'] }}</strong>
+        <span class="muted">{{ d['title'] || d['displayName'] || '—' }} · {{ d['phone'] || d['email'] || '' }}</span>
+        <button type="button" class="btn" (click)="ui.mergeDuplicateIntoSelected(+$any(d['id']))">Merge into this</button>
+      </li>
+    </ul>
+    <div class="ai-result" *ngIf="ui.lastInsight as ins">
+      <strong>{{ ins['title'] }}</strong>
+      <pre>{{ ins['body'] }}</pre>
+    </div>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'overview'">
+    <h3>Qualification</h3>
+    <p class="hint">BANT (or tenant schema) answers on this lead.</p>
+    <select [(ngModel)]="ui.qualificationSchemaCode" name="qualSchema" (ngModelChange)="ui.qualificationAnswers = {}">
+      <option *ngFor="let s of ui.qualificationSchemas" [value]="s['code']">{{ s['code'] }} — {{ s['name'] }}</option>
+    </select>
+    <div class="form" *ngIf="ui.activeQualificationFields().length; else noQualFields">
+      <label *ngFor="let f of ui.activeQualificationFields()">
+        {{ f['label'] || f['key'] }}
+        <textarea
+          *ngIf="f['type'] === 'textarea'"
+          rows="2"
+          [(ngModel)]="ui.qualificationAnswers[$any(f['key'])]"
+          [name]="'qual-ta-' + f['key']"
+        ></textarea>
+        <input
+          *ngIf="f['type'] !== 'textarea'"
+          [(ngModel)]="ui.qualificationAnswers[$any(f['key'])]"
+          [name]="'qual-in-' + f['key']"
+        />
+      </label>
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.saveLeadQualification()">Save qualification</button>
+    </div>
+    <ng-template #noQualFields>
+      <p class="muted">Load Ops → Qualification schemas (default BANT), then reopen lead.</p>
+    </ng-template>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'shop'">
+    <h3>Convert to shop</h3>
+    <p class="hint">
+      Adds this person to the shop customer list for this outlet. A call, a note, or moving the deal to Won does not do that.
+    </p>
+    <select class="full" [(ngModel)]="ui.convertTarget" name="convTarget">
+      <option value="SHOP_CUSTOMER">Shop customer (user-service)</option>
+      <option value="SCHOOL_INQUIRY">School inquiry</option>
+      <option value="FIELD_FORCE">Field Force</option>
+    </select>
+    <p class="hint" *ngIf="ui.convertRef(ui.convertTarget) as ref">
+      Prior: {{ ref.status }} · id {{ ref.externalId || '—' }}
+    </p>
+    <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.convertSelectedLead()">
+      {{ ui.convertEnabled ? 'Convert to ERP' : 'Store convert payload' }}
+    </button>
+    <p class="hint" *ngIf="!ui.convertEnabled">This shop's plan does not include convert. Super Admin can turn on FEATURE_CRM_CONVERT. Until then the payload is stored as SKIPPED.</p>
+    <p class="hint" *ngIf="ui.lastConvert as c">
+      Last: {{ c['status'] }} · {{ c['mode'] || '—' }}
+      <span *ngIf="c['externalId']"> · {{ c['externalId'] }}</span>
+      <span *ngIf="c['alreadyConverted']"> · already converted</span>
+    </p>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'more' && ui.can('sequences'); else sequencesLocked">
+    <h3>Sequence builder</h3>
+    <div class="row wrap">
+      <select [ngModel]="ui.sequenceId" (ngModelChange)="ui.onSequencePicked($event)" name="seqPick">
+        <option [ngValue]="null" disabled>Pick sequence</option>
+        <option *ngFor="let s of ui.sequences" [ngValue]="s.id">{{ s.code }} · {{ s.name }}</option>
+      </select>
+      <button type="button" class="btn" (click)="ui.ensureSequence()">Ensure welcome</button>
+      <button type="button" class="btn" (click)="ui.startNewSequence()">New</button>
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.saveSequenceBuilder()">Save steps</button>
+      <button type="button" class="btn" (click)="ui.processSequences()">Process due</button>
+    </div>
+    <div class="row wrap">
+      <input [(ngModel)]="ui.sequenceDraft.code" name="seqCode" placeholder="CODE" />
+      <input [(ngModel)]="ui.sequenceDraft.name" name="seqName" placeholder="Name" />
+      <select [(ngModel)]="ui.sequenceDraft.channelDefault" name="seqChDef">
+        <option value="WHATSAPP">WhatsApp</option>
+        <option value="EMAIL">Email</option>
+        <option value="SMS">SMS</option>
+      </select>
+    </div>
+    <div class="seq-steps">
+      <div class="seq-step" *ngFor="let step of ui.sequenceDraft.steps; let i = index">
+        <div class="row between wrap">
+          <strong>Step {{ i + 1 }}</strong>
+          <div class="row wrap">
+            <button type="button" class="btn ghost" (click)="ui.moveSequenceStep(i, -1)" [disabled]="i === 0">↑</button>
+            <button type="button" class="btn ghost" (click)="ui.moveSequenceStep(i, 1)" [disabled]="i === ui.sequenceDraft.steps.length - 1">↓</button>
+            <button type="button" class="btn ghost" (click)="ui.removeSequenceStep(i)">Remove</button>
+          </div>
+        </div>
+        <div class="row wrap">
+          <label>Delay h <input type="number" [(ngModel)]="step.delayHours" [name]="'del' + i" /></label>
+          <label>Channel
+            <select [(ngModel)]="step.channel" [name]="'ch' + i">
+              <option value="WHATSAPP">WhatsApp</option>
+              <option value="EMAIL">Email</option>
+              <option value="SMS">SMS</option>
+            </select>
+          </label>
+        </div>
+        <input *ngIf="step.channel === 'EMAIL'" class="full" [(ngModel)]="step.subjectTemplate" [name]="'sub' + i" placeholder="Email subject" />
+        <textarea class="full" rows="2" [(ngModel)]="step.bodyTemplate" [name]="'body' + i" placeholder="Body templates: name, recipient, leadId"></textarea>
+      </div>
+      <button type="button" class="btn" (click)="ui.addSequenceStep()">+ Step</button>
+    </div>
+    <div class="row wrap" style="margin-top: 0.5rem">
+      <input class="full" [(ngModel)]="ui.enrollRecipient" name="enrollTo" [placeholder]="lead.phone || lead.email || 'phone/email'" />
+      <select [(ngModel)]="ui.enrollChannel" name="enrollCh">
+        <option value="WHATSAPP">WhatsApp</option>
+        <option value="EMAIL">Email</option>
+        <option value="SMS">SMS</option>
+      </select>
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.enrollSelectedLead()">Enroll lead</button>
+    </div>
+  </section>
+  <ng-template #sequencesLocked>
+    <section *ngIf="ui.leadDrawerTab === 'more'">
+      <h3>Sequence builder</h3>
+      <p class="hint">{{ ui.upgradeHint('Sequences') }}</p>
+    </section>
+  </ng-template>
+
+  <section *ngIf="ui.leadDrawerTab === 'more' && ui.ffEmbed?.enabled">
+    <h3>Field Force visit</h3>
+    <p class="hint muted">{{ ui.ffVisitUrl || 'Configure crm.field-force.visit-url-template' }}</p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" (click)="ui.openFfVisit()">Open visit</button>
+      <a *ngIf="ui.ffVisitUrl" class="btn ghost" [href]="ui.ffVisitUrl" target="_blank" rel="noopener">Deep link</a>
+    </div>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'overview'">
+    <h3>Tags</h3>
+    <div class="row wrap">
+      <span class="badge" *ngFor="let t of ui.leadTags" [style.background]="t.color || '#dde3ea'" (click)="ui.removeLeadTag(t.id)" title="Click to remove">{{ t.name }} ×</span>
+    </div>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.tagToAssign" name="tagPick">
+        <option [ngValue]="null">Assign tag…</option>
+        <option *ngFor="let t of ui.catalogTags" [ngValue]="t.id">{{ t.name }}</option>
+      </select>
+      <button type="button" class="btn" (click)="ui.assignLeadTag()">Add</button>
+    </div>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'more'">
+    <h3>Attachments</h3>
+    <ul class="member-list">
+      <li *ngFor="let a of ui.leadAttachments">
+        <strong>{{ a.fileName }}</strong>
+        <span class="muted">{{ a.note || a.storageUrl || '' }}</span>
+        <button type="button" class="btn ghost" (click)="ui.deleteLeadAttachment(a.id)">Delete</button>
+      </li>
+      <li *ngIf="!ui.leadAttachments.length" class="muted">No attachments</li>
+    </ul>
+    <input [(ngModel)]="ui.attachmentDraft.fileName" name="attName" placeholder="file name" />
+    <input [(ngModel)]="ui.attachmentDraft.storageUrl" name="attUrl" placeholder="URL (optional)" />
+    <textarea [(ngModel)]="ui.attachmentDraft.note" name="attNote" rows="2" placeholder="Note / stub content"></textarea>
+    <button type="button" class="btn" (click)="ui.addLeadAttachment()">Add attachment</button>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'overview'">
+    <h3>Move stage</h3>
+    <select class="full" [ngModel]="lead.stageId" (ngModelChange)="ui.moveLead(lead, +$event)" name="drawerStage">
+      <option *ngFor="let s of ui.stages" [ngValue]="s.id">{{ s.name }}</option>
+    </select>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'overview'">
+    <h3>Assign</h3>
+    <div class="row wrap">
+      <label class="check"><input type="radio" name="amode" [(ngModel)]="ui.assignMode" value="ROUND_ROBIN" /> Round-robin</label>
+      <label class="check"><input type="radio" name="amode" [(ngModel)]="ui.assignMode" value="MANUAL" /> Manual</label>
+    </div>
+    <input *ngIf="ui.assignMode === 'MANUAL'" [(ngModel)]="ui.manualOwner" name="mowner" placeholder="owner userId" class="full" />
+    <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.assignSelected()">Assign</button>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'activity'">
+    <h3>Message (WA / SMS / Email)</h3>
+    <p class="hint">Queues via notification-service when enabled; always writes MESSAGE_* on timeline.</p>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.messageForm.channel" name="msgCh" (ngModelChange)="ui.onMessageChannelChange()">
+        <option value="WHATSAPP" [disabled]="!ui.canChannel('WHATSAPP')">WhatsApp</option>
+        <option value="SMS" [disabled]="!ui.canChannel('SMS')">SMS</option>
+        <option value="EMAIL" [disabled]="!ui.canChannel('EMAIL')">Email</option>
+      </select>
+      <input class="full" [(ngModel)]="ui.messageForm.recipient" name="msgTo" placeholder="Recipient phone / email" />
+    </div>
+    <input
+      *ngIf="ui.messageForm.channel === 'EMAIL'"
+      class="full"
+      [(ngModel)]="ui.messageForm.subject"
+      name="msgSub"
+      placeholder="Subject"
+    />
+    <textarea [(ngModel)]="ui.messageForm.body" name="msgBody" rows="3" placeholder="Message body…"></textarea>
+    <div class="row wrap">
+      <button
+        type="button"
+        class="btn"
+        [disabled]="ui.busy || !ui.can('ai')"
+        [title]="ui.can('ai') ? '' : ui.upgradeHint('AI')"
+        (click)="ui.useAiDraftForMessage()"
+      >
+        AI draft
+      </button>
+      <button
+        type="button"
+        class="btn primary"
+        [disabled]="ui.busy || !ui.messageForm.body.trim() || !ui.canChannel(ui.messageForm.channel)"
+        (click)="ui.sendLeadMessage()"
+      >
+        Send
+      </button>
+    </div>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'activity'">
+    <h3>Add note</h3>
+    <textarea [(ngModel)]="ui.noteDraft" name="note" rows="3" placeholder="Follow-up notes…"></textarea>
+    <button type="button" class="btn" [disabled]="ui.busy || !ui.noteDraft.trim()" (click)="ui.addNote()">Save note</button>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'activity'">
+    <h3>Offline note <span class="badge" [class]="ui.offlineReady ? '' : 'warn'">{{ ui.offlineReady ? 'online' : 'offline' }}</span></h3>
+    <textarea [(ngModel)]="ui.offlineNote" name="offNote" rows="3" placeholder="Draft locally when network is flaky…"></textarea>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.saveOfflineNote()">Save offline</button>
+      <button type="button" class="btn primary" [disabled]="!ui.offlineNote.trim()" (click)="ui.syncOfflineNoteToServer()">Sync to timeline</button>
+      <button type="button" class="btn ghost" (click)="ui.promptInstall()">Install app</button>
+    </div>
+  </section>
+
+  <section *ngIf="ui.leadDrawerTab === 'activity'">
+    <h3>Timeline</h3>
+    <ul class="timeline">
+      <li *ngFor="let item of ui.timeline">
+        <span class="when">{{ item.occurredAt | date: 'short' }}</span>
+        <strong>{{ item.eventType }}</strong>
+        <p>{{ item.summary }}</p>
+      </li>
+      <li *ngIf="!ui.timeline.length" class="muted">No timeline yet.</li>
+    </ul>
+  </section>
+</aside>
+
+<!-- Account 360 drawer -->
+<aside class="drawer" *ngIf="ui.module === 'accounts' && ui.selectedAccount as acct">
+  <div class="drawer-head">
+    <div>
+      <h2>{{ acct.name }}</h2>
+      <p class="muted">#{{ acct.id }} · {{ acct.gstin || 'no GSTIN' }}</p>
+    </div>
+    <button type="button" class="btn ghost" (click)="ui.closeAccount()">Close</button>
+  </div>
+
+  <div class="row wrap" style="margin-bottom: 0.75rem">
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'overview'" (click)="ui.accountTab = 'overview'">
+      Overview
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'erp'" (click)="ui.accountTab = 'erp'">
+      ERP
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'timeline'" (click)="ui.accountTab = 'timeline'">
+      Timeline
+    </button>
+  </div>
+
+  <ng-container *ngIf="ui.accountTab === 'overview'">
+    <dl class="meta">
+      <div><dt>Phone</dt><dd>{{ acct.phone || '—' }}</dd></div>
+      <div><dt>Email</dt><dd>{{ acct.email || '—' }}</dd></div>
+      <div><dt>State / PIN</dt><dd>{{ acct.stateCode || '—' }} {{ acct.pincode || '' }}</dd></div>
+      <div><dt>Contacts</dt><dd>{{ ui.accountSummaryRows('contacts').length || ui.contacts.length }}</dd></div>
+      <div><dt>Linked leads</dt><dd>{{ ui.accountSummaryRows('leads').length }}</dd></div>
+      <div><dt>Opportunities</dt><dd>{{ ui.accountSummaryRows('opportunities').length }}</dd></div>
+    </dl>
+
+    <section>
+      <h3>Linked leads</h3>
+      <ul class="member-list">
+        <li *ngFor="let L of ui.accountSummaryRows('leads')">
+          <strong>#{{ L['id'] }}</strong>
+          <span class="muted">{{ L['title'] }} · {{ L['status'] }}</span>
+        </li>
+        <li *ngIf="!ui.accountSummaryRows('leads').length" class="muted">No linked leads.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Opportunities</h3>
+      <ul class="member-list">
+        <li *ngFor="let o of ui.accountSummaryRows('opportunities')">
+          <strong>#{{ o['id'] }}</strong>
+          <span class="muted">{{ o['name'] }} · {{ o['status'] }} · {{ o['amount'] ?? '—' }}</span>
+        </li>
+        <li *ngIf="!ui.accountSummaryRows('opportunities').length" class="muted">No opportunities.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Contacts</h3>
+      <ul class="member-list">
+        <li *ngFor="let c of ui.contacts">
+          <strong>{{ c.displayName }}</strong>
+          <span class="muted">{{ c.title || '—' }} · {{ c.phone || c.email || '' }}</span>
+        </li>
+        <li *ngIf="!ui.contacts.length" class="muted">No contacts.</li>
+      </ul>
+    </section>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'erp'">
+    <p class="hint" *ngIf="ui.accountErp() as erp">
+      Federation {{ erp['status'] }} · shop customer {{ erp['shopCustomerId'] || '—' }} · live {{ erp['liveStatus'] }}
+    </p>
+    <section>
+      <h3>Orders</h3>
+      <ul class="member-list">
+        <li *ngFor="let o of ui.accountErpRows('orders')">
+          <strong>#{{ o['orderId'] || o['id'] || '—' }}</strong>
+          <span class="muted">
+            {{ o['orderNumber'] || o['quoteNumber'] || '' }} · {{ o['status'] || o['paymentStatus'] || '' }} ·
+            {{ o['amount'] || o['totalAmount'] || '—' }} · {{ o['source'] }}
+          </span>
+        </li>
+        <li *ngIf="!ui.accountErpRows('orders').length" class="muted">
+          No ERP/CRM-linked orders yet — Accept a quote or convert lead to SHOP_CUSTOMER.
+        </li>
+      </ul>
+    </section>
+    <section>
+      <h3>Invoices (quote projection)</h3>
+      <ul class="member-list">
+        <li *ngFor="let inv of ui.accountErpRows('invoices')">
+          <strong>{{ inv['quoteNumber'] }}</strong>
+          <span class="muted">{{ inv['status'] }} · ₹{{ inv['amount'] }} · {{ inv['note'] }}</span>
+        </li>
+        <li *ngIf="!ui.accountErpRows('invoices').length" class="muted">No accepted/sent quotes yet.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Payments</h3>
+      <ul class="member-list">
+        <li *ngFor="let p of ui.accountErpRows('payments')">
+          <strong>{{ p['quoteNumber'] }}</strong>
+          <span class="badge">{{ p['paymentStatus'] }}</span>
+          <span class="muted">{{ p['paymentProvider'] }} · {{ p['paymentRef'] || '—' }}</span>
+        </li>
+        <li *ngIf="!ui.accountErpRows('payments').length" class="muted">No payment links / paid quotes yet.</li>
+      </ul>
+    </section>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'timeline'">
+    <section>
+      <h3>Add note</h3>
+      <textarea [(ngModel)]="ui.accountNoteDraft" name="acctNote" rows="3" placeholder="Account note…"></textarea>
+      <button
+        type="button"
+        class="btn"
+        [disabled]="ui.busy || !ui.accountNoteDraft.trim()"
+        (click)="ui.addAccountNote()"
+      >
+        Save note
+      </button>
+    </section>
+    <section>
+      <h3>Timeline</h3>
+      <ul class="timeline">
+        <li *ngFor="let item of ui.accountTimeline">
+          <span class="when">{{ item.occurredAt | date: 'short' }}</span>
+          <strong>{{ item.eventType }}</strong>
+          <p>{{ item.summary }}</p>
+        </li>
+        <li *ngIf="!ui.accountTimeline.length" class="muted">No account timeline yet.</li>
+      </ul>
+    </section>
+  </ng-container>
+</aside>
+
+<!-- Opportunity drawer -->
+<aside class="drawer" *ngIf="ui.selectedOpp as opp">
+  <div class="drawer-head">
+    <div>
+      <h2>{{ opp.name }}</h2>
+      <p class="muted">#{{ opp.id }} · {{ ui.stageName(opp.stageId) }} · {{ opp.status }}</p>
+    </div>
+    <button type="button" class="btn ghost" (click)="ui.closeOpp()">Close</button>
+  </div>
+
+  <dl class="meta">
+    <div><dt>Amount</dt><dd>{{ opp.currency }} {{ opp.amount ?? '—' }}</dd></div>
+    <div><dt>Probability</dt><dd>{{ opp.probability }}%</dd></div>
+    <div><dt>Account</dt><dd>{{ ui.accountName(opp.accountId) }}</dd></div>
+    <div><dt>Lead</dt><dd>{{ opp.leadId || '—' }}</dd></div>
+    <div><dt>Owner</dt><dd>{{ opp.ownerUserId || '—' }}</dd></div>
+    <div>
+      <dt>Next follow-up</dt>
+      <dd>
+        <input type="date" [(ngModel)]="ui.oppFollowUpDate" name="oppDrawerFollowUp" />
+        <span class="badge warn" *ngIf="ui.oppFollowUpOverdue(opp)">Overdue</span>
+        <span class="muted" *ngIf="ui.lastFollowUpOn(opp)">Completed {{ ui.lastFollowUpOn(opp) }}</span>
+        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.saveOppFollowUp()">Save follow-up</button>
+      </dd>
+    </div>
+    <div>
+      <dt>Call</dt>
+      <dd>
+        <input [(ngModel)]="ui.callForm.phone" name="dealCallPhone" placeholder="Phone" />
+        <input type="number" [(ngModel)]="ui.callForm.durationSec" name="dealCallDur" />
+        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.logDealCall()">Log call</button>
+      </dd>
+    </div>
+    <div>
+      <dt>Meeting</dt>
+      <dd>
+        <input [(ngModel)]="ui.meetingTitle" name="dealMeetingTitle" placeholder="Title" />
+        <input type="datetime-local" [(ngModel)]="ui.meetingWhen" name="dealMeetingWhen" />
+        <button type="button" class="btn" [disabled]="ui.busy || !ui.meetingWhen" (click)="ui.bookDealMeeting()">Book meeting</button>
+      </dd>
+    </div>
+    <div *ngIf="opp.closeReasonCode"><dt>Close reason</dt><dd>{{ opp.closeReasonCode }}<span *ngIf="opp.closeReasonNote"> — {{ opp.closeReasonNote }}</span></dd></div>
+  </dl>
+
+  <section>
+    <h3>Move stage</h3>
+    <select class="full" [ngModel]="opp.stageId" (ngModelChange)="ui.moveOpp(opp, +$event)" name="oppDrawerStage">
+      <option *ngFor="let s of ui.dealStages" [ngValue]="s.id">{{ s.name }}</option>
+    </select>
+  </section>
+
+  <section>
+    <h3>Quotations</h3>
+    <button type="button" class="btn primary" (click)="ui.quoteForm.opportunityId = opp.id; ui.setModule('quotes')">New quote</button>
+    <button type="button" class="btn" (click)="ui.requestOppApproval()">Request approval</button>
+    <button type="button" class="btn" [disabled]="!ui.can('ai')" [title]="ui.can('ai') ? '' : ui.upgradeHint('AI')" (click)="ui.runWinPredict()">AI win predict</button>
+    <ul class="member-list">
+      <li *ngFor="let q of ui.quotations" class="clickable" (click)="ui.openQuote(q); ui.setModule('quotes')">
+        <strong>{{ q.quoteNumber }}</strong>
+        <span class="badge">{{ q.status }}</span>
+        <span class="muted">₹{{ q.totalAmount }}</span>
+      </li>
+      <li *ngIf="!ui.quotations.length" class="muted">No quotes yet.</li>
+    </ul>
+    <div class="ai-result" *ngIf="ui.lastInsight as ins">
+      <strong>{{ ins['title'] }}</strong>
+      <pre>{{ ins['body'] }}</pre>
+    </div>
+  </section>
+
+  <section>
+    <h3>Add note</h3>
+    <textarea [(ngModel)]="ui.oppNoteDraft" name="dealNote" rows="3" placeholder="Deal note…"></textarea>
+    <button type="button" class="btn" [disabled]="ui.busy || !ui.oppNoteDraft.trim()" (click)="ui.addDealNote()">Save note</button>
+  </section>
+
+  <section>
+    <h3>Timeline</h3>
+    <ul class="timeline">
+      <li *ngFor="let item of ui.oppTimeline">
+        <span class="when">{{ item.occurredAt | date: 'short' }}</span>
+        <strong>{{ item.eventType }}</strong>
+        <p>{{ item.summary }}</p>
+      </li>
+      <li *ngIf="!ui.oppTimeline.length" class="muted">No deal activity yet.</li>
+    </ul>
+  </section>
+</aside>
+
+<aside class="drawer close-prompt" *ngIf="ui.closePrompt as cp">
+  <div class="drawer-head">
+    <div>
+      <h2>Mark deal {{ cp.outcome === 'WON' ? 'won' : 'lost' }}</h2>
+      <p class="muted">{{ cp.opp.name }} · select a close reason</p>
+    </div>
+    <button type="button" class="btn ghost" (click)="ui.cancelClosePrompt()">Cancel</button>
+  </div>
+  <label class="full">Reason *
+    <select class="full" [(ngModel)]="ui.closeReasonCode" name="closeReasonCode">
+      <option value="" disabled>Select reason</option>
+      <option *ngFor="let r of ui.closeReasons" [value]="r.code">{{ r.name }}</option>
+    </select>
+  </label>
+  <label class="full">Note (optional)
+    <textarea class="full" rows="3" [(ngModel)]="ui.closeReasonNote" name="closeReasonNote" placeholder="Optional context"></textarea>
+  </label>
+  <div class="row wrap" style="margin-top: 0.75rem">
+    <button type="button" class="btn primary" [disabled]="ui.busy || !ui.closeReasonCode" (click)="ui.confirmClosePrompt()">Confirm</button>
+    <button type="button" class="btn ghost" (click)="ui.cancelClosePrompt()">Cancel</button>
+  </div>
+</aside>
