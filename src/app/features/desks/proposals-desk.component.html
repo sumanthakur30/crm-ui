@@ -92,8 +92,22 @@
             <button type="button" class="btn ghost" (click)="ui.sendPracticeProposal(p['id'])">Send</button>
             <button type="button" class="btn ghost" (click)="ui.revisePracticeProposal(p['id'])">Revise</button>
             <button type="button" class="btn ghost" (click)="ui.acceptPracticeProposal(p['id'])">Accept</button>
-            <a class="btn ghost" [href]="ui.practiceProposalPrintHref(p['id'])" target="_blank" rel="noopener">Print</a>
-            <a class="btn ghost" [href]="ui.practiceProposalPdfHref(p['id'])" target="_blank" rel="noopener">PDF</a>
+            <button
+              type="button"
+              class="btn ghost"
+              [disabled]="ui.busy"
+              (click)="ui.openPracticeProposalPrint(p['id'], p['proposalNumber'])"
+            >
+              Print
+            </button>
+            <button
+              type="button"
+              class="btn ghost"
+              [disabled]="ui.busy"
+              (click)="ui.openPracticeProposalPdf(p['id'], p['proposalNumber'])"
+            >
+              PDF
+            </button>
           </td>
         </tr>
         <tr *ngIf="!ui.practiceProposals.length">

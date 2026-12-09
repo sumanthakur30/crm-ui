@@ -772,6 +772,18 @@ export class CrmApiService {
     return `${this.base}/practice/proposals/${id}/print`;
   }
 
+  /** Authenticated blob — do not window.open the bare URL (no JWT). */
+  downloadPracticeProposalPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/practice/proposals/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  downloadPracticeProposalPrint(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/practice/proposals/${id}/print`, {
+      responseType: 'blob',
+      headers: { Accept: 'text/html' },
+    });
+  }
+
   practiceEntityMeta(): Observable<{ entityTypes: string[]; clientStatuses: string[] }> {
     return this.http.get<{ entityTypes: string[]; clientStatuses: string[] }>(
       `${this.base}/practice/meta/entity-types`
@@ -1165,6 +1177,18 @@ export class CrmApiService {
 
   practiceInvoicePrintUrl(id: number): string {
     return `${this.base}/practice/invoices/${id}/print`;
+  }
+
+  /** Authenticated blob — bare href to /print|/pdf causes browser HTTP 401. */
+  downloadPracticeInvoicePdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/practice/invoices/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  downloadPracticeInvoicePrint(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/practice/invoices/${id}/print`, {
+      responseType: 'blob',
+      headers: { Accept: 'text/html' },
+    });
   }
 
   practiceReceivablesAgeing(): Observable<Record<string, unknown>> {

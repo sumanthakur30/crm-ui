@@ -381,7 +381,7 @@ export class AppComponent implements OnInit, OnDestroy {
     notes: '',
     lineType: 'RETAINERSHIP',
     description: '',
-    sacCode: '9982',
+    sacCode: '998221',
     quantity: 1 as number | null,
     unitRate: null as number | null,
   };
@@ -2195,6 +2195,55 @@ export class AppComponent implements OnInit, OnDestroy {
     return this.api.practiceProposalPdfUrl(Number(id));
   }
 
+  openPracticeProposalPrint(id: unknown, proposalNumber?: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.downloadPracticeProposalPrint(n).subscribe({
+      next: (blob) => {
+        this.busy = false;
+        const url = URL.createObjectURL(blob);
+        const win = window.open(url, '_blank', 'noopener');
+        if (!win) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${proposalNumber || 'proposal'}-${n}.html`;
+          a.click();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 120_000);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Proposal print failed');
+      },
+    });
+  }
+
+  openPracticeProposalPdf(id: unknown, proposalNumber?: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.downloadPracticeProposalPdf(n).subscribe({
+      next: (blob) => {
+        this.busy = false;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${proposalNumber || 'proposal'}-${n}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Proposal PDF download failed');
+      },
+    });
+  }
+
   loadPracticeAssignments(accountId?: number): void {
     this.api
       .listPracticeAssignments({
@@ -3412,7 +3461,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const line: Record<string, unknown> = {
       lineType: f.lineType,
       description: f.description,
-      sacCode: f.sacCode || '9982',
+      sacCode: f.sacCode || '998221',
       quantity: f.quantity ?? 1,
       unitRate: f.unitRate,
     };
@@ -3438,7 +3487,7 @@ export class AppComponent implements OnInit, OnDestroy {
             notes: '',
             lineType: 'RETAINERSHIP',
             description: '',
-            sacCode: '9982',
+            sacCode: '998221',
             quantity: 1,
             unitRate: null,
           };
@@ -3559,6 +3608,57 @@ export class AppComponent implements OnInit, OnDestroy {
 
   practiceInvoicePrintHref(id: unknown): string {
     return this.api.practiceInvoicePrintUrl(Number(id));
+  }
+
+  /** Open invoice print HTML via authenticated blob (JWT + tenant headers). */
+  openPracticeInvoicePrint(id: unknown, invoiceNumber?: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.downloadPracticeInvoicePrint(n).subscribe({
+      next: (blob) => {
+        this.busy = false;
+        const url = URL.createObjectURL(blob);
+        const win = window.open(url, '_blank', 'noopener');
+        if (!win) {
+          // Popup blocked — fall back to same-tab download of HTML
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${invoiceNumber || 'invoice'}-${n}.html`;
+          a.click();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 120_000);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Invoice print failed');
+      },
+    });
+  }
+
+  openPracticeInvoicePdf(id: unknown, invoiceNumber?: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.downloadPracticeInvoicePdf(n).subscribe({
+      next: (blob) => {
+        this.busy = false;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${invoiceNumber || 'invoice'}-${n}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Invoice PDF download failed');
+      },
+    });
   }
 
   loadPracticeExpenseCategories(): void {
