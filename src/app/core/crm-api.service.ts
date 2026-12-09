@@ -1184,6 +1184,144 @@ export class CrmApiService {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/debit-notes`, body);
   }
 
+  listPracticeEmployees(activeOnly?: boolean): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (activeOnly != null) {
+      params = params.set('activeOnly', String(activeOnly));
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/employees`, { params });
+  }
+
+  createPracticeEmployee(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/employees`, body);
+  }
+
+  updatePracticeEmployee(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/employees/${id}`, body);
+  }
+
+  deletePracticeEmployee(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/practice/employees/${id}`);
+  }
+
+  practiceEmployeeWorkload(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/employees/workload`);
+  }
+
+  suggestPracticeAssignee(body?: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/employees/suggest-assignee`,
+      body || {}
+    );
+  }
+
+  listPracticeTimesheets(opts?: {
+    employeeId?: number;
+    accountId?: number;
+    status?: string;
+    from?: string;
+    to?: string;
+  }): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (opts?.employeeId != null) {
+      params = params.set('employeeId', String(opts.employeeId));
+    }
+    if (opts?.accountId != null) {
+      params = params.set('accountId', String(opts.accountId));
+    }
+    if (opts?.status) {
+      params = params.set('status', opts.status);
+    }
+    if (opts?.from) {
+      params = params.set('from', opts.from);
+    }
+    if (opts?.to) {
+      params = params.set('to', opts.to);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/timesheets`, { params });
+  }
+
+  createPracticeTimesheet(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/timesheets`, body);
+  }
+
+  submitPracticeTimesheet(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/timesheets/${id}/submit`, {});
+  }
+
+  approvePracticeTimesheet(
+    id: number,
+    body?: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/timesheets/${id}/approve`,
+      body || {}
+    );
+  }
+
+  rejectPracticeTimesheet(
+    id: number,
+    body?: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/timesheets/${id}/reject`,
+      body || {}
+    );
+  }
+
+  deletePracticeTimesheet(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/practice/timesheets/${id}`);
+  }
+
+  practiceProfitability(opts?: {
+    from?: string;
+    to?: string;
+    accountId?: number;
+  }): Observable<Record<string, unknown>> {
+    let params = new HttpParams();
+    if (opts?.from) {
+      params = params.set('from', opts.from);
+    }
+    if (opts?.to) {
+      params = params.set('to', opts.to);
+    }
+    if (opts?.accountId != null) {
+      params = params.set('accountId', String(opts.accountId));
+    }
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/mis/profitability`, {
+      params,
+    });
+  }
+
+  practiceExceptions(): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/mis/exceptions`);
+  }
+
+  practicePartnerBriefing(): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/mis/partner-briefing`);
+  }
+
+  exportPracticeMisCsv(
+    report: string,
+    from?: string,
+    to?: string
+  ): Observable<Blob> {
+    let params = new HttpParams().set('report', report);
+    if (from) {
+      params = params.set('from', from);
+    }
+    if (to) {
+      params = params.set('to', to);
+    }
+    return this.http.get(`${this.base}/practice/mis/export.csv`, {
+      params,
+      responseType: 'blob',
+    });
+  }
+
   accountTimeline(id: number): Observable<TimelineItem[]> {
     return this.http.get<TimelineItem[]>(`${this.base}/accounts/${id}/timeline`);
   }
