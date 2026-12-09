@@ -1,0 +1,12 @@
+<section class="panel">
+  <h2>{{ kind === 'claims' ? 'Claims' : 'Quotes' }} — Phase {{ kind === 'claims' ? '3' : '2' }}</h2>
+  <p class="hint">
+    Routed stub for Motor Insurance Phase 1. Full
+    {{ kind === 'claims' ? 'claims desk' : 'multi-insurer quote comparison' }} ships later.
+  </p>
+  <div class="row wrap" style="margin-top: 0.75rem">
+    <a class="btn primary" routerLink="/motor-dashboard">Motor Dashboard</a>
+    <a class="btn" routerLink="/vehicles">Vehicle Register</a>
+    <a class="btn" routerLink="/motor-policies">Insurance Policies</a>
+  </div>
+</section>

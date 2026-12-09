@@ -19,6 +19,10 @@ import {
   FieldForceEmbedConfig,
   ImportResult,
   InsuranceSummary,
+  CrmVehicle,
+  CrmVehicleOwner,
+  CrmPolicyVehicle,
+  RegistrationCheck,
   Lead,
   LeadUpsert,
   Opportunity,
@@ -1819,5 +1823,92 @@ export class CrmApiService {
 
   insuranceSummary(): Observable<InsuranceSummary> {
     return this.http.get<InsuranceSummary>(`${this.base}/analytics/insurance-summary`);
+  }
+
+  // —— Motor Insurance Phase 1 (FEATURE_CRM_INSURANCE) ——
+  listVehicles(opts?: { accountId?: number; q?: string }): Observable<CrmVehicle[]> {
+    let params = new HttpParams();
+    if (opts?.accountId != null) {
+      params = params.set('accountId', opts.accountId);
+    }
+    if (opts?.q?.trim()) {
+      params = params.set('q', opts.q.trim());
+    }
+    return this.http.get<CrmVehicle[]>(`${this.base}/vehicles`, { params });
+  }
+
+  getVehicle(id: number): Observable<CrmVehicle> {
+    return this.http.get<CrmVehicle>(`${this.base}/vehicles/${id}`);
+  }
+
+  checkVehicleRegistration(registration: string, excludeId?: number): Observable<RegistrationCheck> {
+    let params = new HttpParams().set('registration', registration);
+    if (excludeId != null) {
+      params = params.set('excludeId', excludeId);
+    }
+    return this.http.get<RegistrationCheck>(`${this.base}/vehicles/check-registration`, { params });
+  }
+
+  createVehicle(body: Record<string, unknown>): Observable<CrmVehicle> {
+    return this.http.post<CrmVehicle>(`${this.base}/vehicles`, body);
+  }
+
+  updateVehicle(id: number, body: Record<string, unknown>): Observable<CrmVehicle> {
+    return this.http.patch<CrmVehicle>(`${this.base}/vehicles/${id}`, body);
+  }
+
+  deleteVehicle(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/vehicles/${id}`);
+  }
+
+  listVehicleOwners(vehicleId: number): Observable<CrmVehicleOwner[]> {
+    return this.http.get<CrmVehicleOwner[]>(`${this.base}/vehicles/${vehicleId}/owners`);
+  }
+
+  addVehicleOwner(vehicleId: number, body: Record<string, unknown>): Observable<CrmVehicleOwner> {
+    return this.http.post<CrmVehicleOwner>(`${this.base}/vehicles/${vehicleId}/owners`, body);
+  }
+
+  endVehicleOwner(
+    vehicleId: number,
+    ownershipId: number,
+    body: Record<string, unknown> = {}
+  ): Observable<CrmVehicleOwner> {
+    return this.http.post<CrmVehicleOwner>(
+      `${this.base}/vehicles/${vehicleId}/owners/${ownershipId}/end`,
+      body
+    );
+  }
+
+  listPolicyVehicles(policyId: number): Observable<CrmPolicyVehicle[]> {
+    return this.http.get<CrmPolicyVehicle[]>(`${this.base}/policies/${policyId}/vehicles`);
+  }
+
+  attachPolicyVehicle(policyId: number, body: Record<string, unknown>): Observable<CrmPolicyVehicle> {
+    return this.http.post<CrmPolicyVehicle>(`${this.base}/policies/${policyId}/vehicles`, body);
+  }
+
+  updatePolicyVehicle(
+    policyId: number,
+    linkId: number,
+    body: Record<string, unknown>
+  ): Observable<CrmPolicyVehicle> {
+    return this.http.patch<CrmPolicyVehicle>(
+      `${this.base}/policies/${policyId}/vehicles/${linkId}`,
+      body
+    );
+  }
+
+  detachPolicyVehicle(policyId: number, linkId: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(
+      `${this.base}/policies/${policyId}/vehicles/${linkId}`
+    );
+  }
+
+  copyPolicyVehicles(toPolicyId: number, fromPolicyId: number): Observable<CrmPolicyVehicle[]> {
+    return this.http.post<CrmPolicyVehicle[]>(
+      `${this.base}/policies/${toPolicyId}/vehicles/copy-from/${fromPolicyId}`,
+      {}
+    );
   }
 }

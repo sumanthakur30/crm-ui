@@ -5,7 +5,7 @@ import { CrmModuleId, CrmNavService } from '../core/crm-nav.service';
 import { CRM_UI } from '../core/crm-ui.token';
 import { CrmUiChangeService } from '../core/crm-ui-change.service';
 
-type SidebarGroup = 'work' | 'growth';
+type SidebarGroup = 'work' | 'growth' | 'motor';
 
 @Component({
   selector: 'app-crm-workspace-bar',
@@ -16,6 +16,7 @@ export class CrmWorkspaceBarComponent implements OnInit, OnDestroy {
   openGroups: Record<SidebarGroup, boolean> = {
     work: true,
     growth: false,
+    motor: false,
   };
 
   private sub: Subscription | null = null;
@@ -65,6 +66,11 @@ export class CrmWorkspaceBarComponent implements OnInit, OnDestroy {
     }
     if (['campaigns', 'policies', 'renewals', 'commission', 'enterprise'].includes(module)) {
       this.openGroups.growth = true;
+    }
+    if (
+      ['motorDashboard', 'vehicles', 'motorPolicies', 'motorQuotes', 'motorClaims'].includes(module)
+    ) {
+      this.openGroups.motor = true;
     }
   }
 }
