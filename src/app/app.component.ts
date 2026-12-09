@@ -245,6 +245,46 @@ export class AppComponent implements OnInit, OnDestroy {
     lineFeeFrequency: 'YEARLY',
     lineRetainership: true,
   };
+  readonly practiceAssignmentStatuses = [
+    'OPEN',
+    'IN_PROGRESS',
+    'PENDING_REVIEW',
+    'COMPLETED',
+    'ON_HOLD',
+    'CANCELLED',
+  ];
+  readonly practiceTaskStatuses = [
+    'NEW',
+    'IN_PROGRESS',
+    'PENDING_REVIEW',
+    'COMPLETED',
+    'ON_HOLD',
+    'REWORK',
+    'CANCELLED',
+  ];
+  practiceAssignments: Record<string, unknown>[] = [];
+  practiceTasks: Record<string, unknown>[] = [];
+  practiceComplianceItems: Record<string, unknown>[] = [];
+  practiceComplianceCalendar: Record<string, unknown> | null = null;
+  practiceComplianceEvents: Record<string, unknown>[] = [];
+  practiceReminders: Record<string, unknown>[] = [];
+  assignmentFilterStatus = '';
+  taskFilterStatus = '';
+  assignmentForm = {
+    title: '',
+    accountId: null as number | null,
+    subscriptionId: null as number | null,
+    complianceItemId: null as number | null,
+    periodKey: '',
+    dueDate: '',
+    assigneeUserId: '',
+    reviewerUserId: '',
+    createDefaultTask: true,
+  };
+  complianceCalendarFrom = '';
+  complianceCalendarTo = '';
+  complianceCalendarAccountId: number | null = null;
+  complianceCalendarAssignee = '';
 
   contactForm = {
     displayName: '',
@@ -793,6 +833,27 @@ export class AppComponent implements OnInit, OnDestroy {
       if (!this.accounts.length) {
         this.loadAccounts();
       }
+    } else if (m === 'work') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Work desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticeAssignments();
+      this.loadPracticeTasks();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'compliance') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Compliance desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.ensureComplianceCalendarMonth();
+      this.loadPracticeComplianceItems();
+      this.loadPracticeComplianceCalendar();
+      this.loadPracticeReminders();
     } else if (m === 'campaigns') {
       this.loadCampaigns();
     } else if (m === 'ops') {
@@ -1242,6 +1303,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.isPracticeFirm()) {
       this.loadPracticeSubscriptions(account.id);
       this.loadPracticeCatalogue();
+      this.loadPracticeAssignments(account.id);
     }
   }
 
@@ -1253,6 +1315,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.contacts = [];
     this.accountPolicies = [];
     this.practiceSubscriptions = [];
+    this.practiceAssignments = [];
   }
 
   loadAccountDetail(accountId: number): void {
@@ -1262,6 +1325,10 @@ export class AppComponent implements OnInit, OnDestroy {
         const subs = s?.['subscriptions'];
         if (Array.isArray(subs)) {
           this.practiceSubscriptions = subs as Record<string, unknown>[];
+        }
+        const assignments = s?.['assignments'];
+        if (Array.isArray(assignments)) {
+          this.practiceAssignments = assignments as Record<string, unknown>[];
         }
         this.uiChange.notify();
       },
@@ -1281,6 +1348,19 @@ export class AppComponent implements OnInit, OnDestroy {
   isPracticeFirm(): boolean {
     const code = (this.workspace?.templateCode || this.templateCode || '').toUpperCase();
     return code === 'CA_CS_PRACTICE' || code === 'PROFESSIONAL';
+  }
+
+  ensureComplianceCalendarMonth(): void {
+    if (this.complianceCalendarFrom && this.complianceCalendarTo) {
+      return;
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    this.complianceCalendarFrom = `${y}-${pad(m + 1)}-01`;
+    const last = new Date(y, m + 1, 0).getDate();
+    this.complianceCalendarTo = `${y}-${pad(m + 1)}-${pad(last)}`;
   }
 
   loadPracticeDashboard(): void {
@@ -1625,6 +1705,242 @@ export class AppComponent implements OnInit, OnDestroy {
 
   practiceProposalPdfHref(id: unknown): string {
     return this.api.practiceProposalPdfUrl(Number(id));
+  }
+
+  loadPracticeAssignments(accountId?: number): void {
+    this.api
+      .listPracticeAssignments({
+        accountId: accountId ?? undefined,
+        status: this.assignmentFilterStatus || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.practiceAssignments = rows || [];
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceAssignments = [];
+        },
+      });
+  }
+
+  createPracticeAssignment(): void {
+    const f = this.assignmentForm;
+    if (f.accountId == null || !f.title.trim()) {
+      this.error = 'Account id and title are required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeAssignment({
+        title: f.title.trim(),
+        accountId: f.accountId,
+        subscriptionId: f.subscriptionId,
+        complianceItemId: f.complianceItemId,
+        periodKey: f.periodKey || undefined,
+        dueDate: f.dueDate || undefined,
+        assigneeUserId: f.assigneeUserId || undefined,
+        reviewerUserId: f.reviewerUserId || undefined,
+        createDefaultTask: f.createDefaultTask,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Assignment created';
+          this.assignmentForm.title = '';
+          this.assignmentForm.periodKey = '';
+          this.loadPracticeAssignments(f.accountId ?? undefined);
+          this.loadPracticeTasks();
+          this.loadPracticeDashboard();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create assignment failed');
+        },
+      });
+  }
+
+  markPracticeFiled(id: number): void {
+    const filedBy = window.prompt('Filed by (required)');
+    if (!filedBy || !filedBy.trim()) {
+      return;
+    }
+    const acknowledgmentRef = window.prompt('Acknowledgment / ARN ref (required)');
+    if (!acknowledgmentRef || !acknowledgmentRef.trim()) {
+      return;
+    }
+    this.busy = true;
+    this.api
+      .markPracticeAssignmentFiled(id, {
+        filedBy: filedBy.trim(),
+        acknowledgmentRef: acknowledgmentRef.trim(),
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Filing confirmed';
+          this.loadPracticeAssignments();
+          this.loadPracticeDashboard();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Mark filed failed');
+        },
+      });
+  }
+
+  loadPracticeTasks(assignmentId?: number): void {
+    this.api
+      .listPracticeTasks({
+        assignmentId: assignmentId ?? undefined,
+        status: this.taskFilterStatus || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.practiceTasks = rows || [];
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceTasks = [];
+        },
+      });
+  }
+
+  loadPracticeTasksForAssignment(assignmentId: number): void {
+    this.loadPracticeTasks(assignmentId);
+    this.message = `Tasks for assignment #${assignmentId}`;
+  }
+
+  updatePracticeTaskStatus(id: number, status: string): void {
+    this.api.updatePracticeTask(id, { status }).subscribe({
+      next: () => {
+        this.loadPracticeTasks();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => this.setError(err, 'Update task failed'),
+    });
+  }
+
+  logPracticeTaskTime(id: number): void {
+    this.api.logPracticeTaskTime(id, { minutes: 15 }).subscribe({
+      next: () => {
+        this.message = 'Logged +15 minutes';
+        this.loadPracticeTasks();
+      },
+      error: (err) => this.setError(err, 'Log time failed'),
+    });
+  }
+
+  addPracticeTaskComment(id: number): void {
+    const text = window.prompt('Comment');
+    if (!text || !text.trim()) {
+      return;
+    }
+    this.api.addPracticeTaskComment(id, { text: text.trim(), by: 'desk' }).subscribe({
+      next: () => {
+        this.message = 'Comment added';
+        this.loadPracticeTasks();
+      },
+      error: (err) => this.setError(err, 'Add comment failed'),
+    });
+  }
+
+  generatePracticeRecurring(): void {
+    this.busy = true;
+    this.api.generatePracticeRecurring({ createDefaultTask: true, includeCompliance: true }).subscribe({
+      next: (res) => {
+        this.busy = false;
+        this.message = `Recurring generate · created ${res['createdCount'] || 0} · skipped ${res['skippedCount'] || 0}`;
+        this.loadPracticeAssignments();
+        this.loadPracticeTasks();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Generate recurring failed');
+      },
+    });
+  }
+
+  loadPracticeComplianceItems(): void {
+    this.api.listPracticeComplianceItems().subscribe({
+      next: (rows) => {
+        this.practiceComplianceItems = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceComplianceItems = [];
+      },
+    });
+  }
+
+  seedPracticeCompliance(): void {
+    this.busy = true;
+    this.api.seedPracticeComplianceItems().subscribe({
+      next: (rows) => {
+        this.busy = false;
+        this.practiceComplianceItems = rows || [];
+        this.message = `Seeded ${this.practiceComplianceItems.length} compliance items`;
+        this.loadPracticeDashboard();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Seed compliance failed');
+      },
+    });
+  }
+
+  loadPracticeComplianceCalendar(): void {
+    this.ensureComplianceCalendarMonth();
+    this.api
+      .practiceComplianceCalendar({
+        from: this.complianceCalendarFrom || undefined,
+        to: this.complianceCalendarTo || undefined,
+        accountId: this.complianceCalendarAccountId ?? undefined,
+        assigneeUserId: this.complianceCalendarAssignee || undefined,
+      })
+      .subscribe({
+        next: (cal) => {
+          this.practiceComplianceCalendar = cal || null;
+          const events = cal?.['events'];
+          this.practiceComplianceEvents = Array.isArray(events)
+            ? (events as Record<string, unknown>[])
+            : [];
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceComplianceCalendar = null;
+          this.practiceComplianceEvents = [];
+        },
+      });
+  }
+
+  loadPracticeReminders(): void {
+    this.api.listPracticeReminders().subscribe({
+      next: (rows) => {
+        this.practiceReminders = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceReminders = [];
+      },
+    });
+  }
+
+  processPracticeReminders(): void {
+    this.busy = true;
+    this.api.processPracticeRemindersDue().subscribe({
+      next: (res) => {
+        this.busy = false;
+        this.message = `Processed ${res['processed'] || 0} reminder(s)`;
+        this.loadPracticeReminders();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Process reminders failed');
+      },
+    });
   }
 
   practiceSectionCount(section: keyof PracticeDashboard, key: string): string {

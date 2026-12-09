@@ -1,0 +1,136 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>New assignment</h2>
+    <p class="hint">Link to client + optional subscription / compliance item + period. Creates a default task when checked.</p>
+    <form class="form" (ngSubmit)="ui.createPracticeAssignment()">
+      <label>Title * <input required [(ngModel)]="ui.assignmentForm.title" name="asTitle" /></label>
+      <div class="row wrap">
+        <label>Account id * <input type="number" required [(ngModel)]="ui.assignmentForm.accountId" name="asAcct" /></label>
+        <label>Subscription id <input type="number" [(ngModel)]="ui.assignmentForm.subscriptionId" name="asSub" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Compliance item id <input type="number" [(ngModel)]="ui.assignmentForm.complianceItemId" name="asComp" /></label>
+        <label>Period key <input [(ngModel)]="ui.assignmentForm.periodKey" name="asPeriod" placeholder="2026-12" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Due <input type="date" [(ngModel)]="ui.assignmentForm.dueDate" name="asDue" /></label>
+        <label>Assignee <input [(ngModel)]="ui.assignmentForm.assigneeUserId" name="asAssignee" /></label>
+        <label>Reviewer <input [(ngModel)]="ui.assignmentForm.reviewerUserId" name="asReviewer" /></label>
+      </div>
+      <label class="row">
+        <input type="checkbox" [(ngModel)]="ui.assignmentForm.createDefaultTask" name="asTask" /> Create default task
+      </label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Create assignment</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>Assignments</h2>
+      <div class="row wrap">
+        <select [(ngModel)]="ui.assignmentFilterStatus" name="asStatus" (ngModelChange)="ui.loadPracticeAssignments()">
+          <option value="">All statuses</option>
+          <option *ngFor="let s of ui.practiceAssignmentStatuses" [ngValue]="s">{{ s }}</option>
+        </select>
+        <button type="button" class="btn" (click)="ui.loadPracticeAssignments()">Refresh</button>
+        <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.generatePracticeRecurring()">
+          Generate period work
+        </button>
+      </div>
+    </div>
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Title</th>
+          <th>Client</th>
+          <th>Period</th>
+          <th>Due</th>
+          <th>Status</th>
+          <th>Compliance</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let a of ui.practiceAssignments">
+          <td>{{ a['id'] }}</td>
+          <td>{{ a['title'] }}</td>
+          <td>{{ a['accountId'] }}</td>
+          <td>{{ a['periodKey'] }}</td>
+          <td>{{ a['dueDate'] || '—' }}</td>
+          <td>{{ a['status'] }}</td>
+          <td>{{ a['complianceStatus'] || '—' }}</td>
+          <td class="row wrap">
+            <button type="button" class="btn ghost" (click)="ui.loadPracticeTasksForAssignment($any(a['id']))">
+              Tasks
+            </button>
+            <button
+              type="button"
+              class="btn ghost"
+              *ngIf="a['complianceStatus'] && a['complianceStatus'] !== 'FILED'"
+              (click)="ui.markPracticeFiled($any(a['id']))"
+            >
+              Mark filed
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.practiceAssignments.length">
+          <td colspan="8" class="muted">No assignments yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <h2>Tasks</h2>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.taskFilterStatus" name="tkStatus" (ngModelChange)="ui.loadPracticeTasks()">
+        <option value="">All statuses</option>
+        <option *ngFor="let s of ui.practiceTaskStatuses" [ngValue]="s">{{ s }}</option>
+      </select>
+      <button type="button" class="btn" (click)="ui.loadPracticeTasks()">Refresh</button>
+    </div>
+  </div>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Id</th>
+        <th>Assignment</th>
+        <th>Title</th>
+        <th>Status</th>
+        <th>Assignee</th>
+        <th>Due</th>
+        <th>Time (min)</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let t of ui.practiceTasks">
+        <td>{{ t['id'] }}</td>
+        <td>{{ t['assignmentId'] }}</td>
+        <td>{{ t['title'] }}</td>
+        <td>
+          <select
+            [ngModel]="t['status']"
+            (ngModelChange)="ui.updatePracticeTaskStatus($any(t['id']), $event)"
+            name="tkSt{{ t['id'] }}"
+          >
+            <option *ngFor="let s of ui.practiceTaskStatuses" [ngValue]="s">{{ s }}</option>
+          </select>
+        </td>
+        <td>{{ t['assigneeUserId'] || '—' }}</td>
+        <td>{{ t['dueDate'] || '—' }}</td>
+        <td>{{ t['timeMinutes'] || 0 }}</td>
+        <td class="row wrap">
+          <button type="button" class="btn ghost" (click)="ui.logPracticeTaskTime($any(t['id']))">+15m</button>
+          <button type="button" class="btn ghost" (click)="ui.addPracticeTaskComment($any(t['id']))">Comment</button>
+        </td>
+      </tr>
+      <tr *ngIf="!ui.practiceTasks.length">
+        <td colspan="8" class="muted">No practice tasks yet.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
