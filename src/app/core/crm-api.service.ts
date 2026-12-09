@@ -764,6 +764,167 @@ export class CrmApiService {
     );
   }
 
+  listPracticeAssignments(opts?: {
+    accountId?: number;
+    status?: string;
+    assigneeUserId?: string;
+  }): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (opts?.accountId != null) {
+      params = params.set('accountId', opts.accountId);
+    }
+    if (opts?.status) {
+      params = params.set('status', opts.status);
+    }
+    if (opts?.assigneeUserId) {
+      params = params.set('assigneeUserId', opts.assigneeUserId);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/assignments`, { params });
+  }
+
+  createPracticeAssignment(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/assignments`, body);
+  }
+
+  updatePracticeAssignment(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/assignments/${id}`, body);
+  }
+
+  markPracticeAssignmentFiled(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/assignments/${id}/mark-filed`,
+      body
+    );
+  }
+
+  listPracticeTasks(opts?: {
+    assignmentId?: number;
+    accountId?: number;
+    status?: string;
+    assigneeUserId?: string;
+  }): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (opts?.assignmentId != null) {
+      params = params.set('assignmentId', opts.assignmentId);
+    }
+    if (opts?.accountId != null) {
+      params = params.set('accountId', opts.accountId);
+    }
+    if (opts?.status) {
+      params = params.set('status', opts.status);
+    }
+    if (opts?.assigneeUserId) {
+      params = params.set('assigneeUserId', opts.assigneeUserId);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/tasks`, { params });
+  }
+
+  createPracticeTask(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/tasks`, body);
+  }
+
+  updatePracticeTask(id: number, body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/tasks/${id}`, body);
+  }
+
+  addPracticeTaskComment(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/tasks/${id}/comments`, body);
+  }
+
+  logPracticeTaskTime(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/tasks/${id}/time`, body);
+  }
+
+  listPracticeComplianceItems(activeOnly?: boolean): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (activeOnly != null) {
+      params = params.set('activeOnly', activeOnly);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/compliance-items`, {
+      params,
+    });
+  }
+
+  seedPracticeComplianceItems(): Observable<Record<string, unknown>[]> {
+    return this.http.post<Record<string, unknown>[]>(
+      `${this.base}/practice/compliance-items/seed`,
+      {}
+    );
+  }
+
+  createPracticeComplianceItem(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/compliance-items`, body);
+  }
+
+  updatePracticeComplianceItem(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(
+      `${this.base}/practice/compliance-items/${id}`,
+      body
+    );
+  }
+
+  practiceComplianceCalendar(opts?: {
+    from?: string;
+    to?: string;
+    accountId?: number;
+    assigneeUserId?: string;
+  }): Observable<Record<string, unknown>> {
+    let params = new HttpParams();
+    if (opts?.from) {
+      params = params.set('from', opts.from);
+    }
+    if (opts?.to) {
+      params = params.set('to', opts.to);
+    }
+    if (opts?.accountId != null) {
+      params = params.set('accountId', opts.accountId);
+    }
+    if (opts?.assigneeUserId) {
+      params = params.set('assigneeUserId', opts.assigneeUserId);
+    }
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/compliance/calendar`, {
+      params,
+    });
+  }
+
+  generatePracticeRecurring(body?: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/recurring/generate`,
+      body || {}
+    );
+  }
+
+  listPracticeReminders(status?: string): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (status) {
+      params = params.set('status', status);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/reminders`, { params });
+  }
+
+  createPracticeReminder(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/reminders`, body);
+  }
+
+  processPracticeRemindersDue(): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/reminders/process-due`, {});
+  }
+
   accountTimeline(id: number): Observable<TimelineItem[]> {
     return this.http.get<TimelineItem[]>(`${this.base}/accounts/${id}/timeline`);
   }

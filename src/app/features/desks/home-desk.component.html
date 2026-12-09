@@ -31,11 +31,12 @@
         <article class="panel compact">
           <h3>Work <span class="badge" *ngIf="ui.practiceSectionLive('work')">live</span></h3>
           <p>Open tasks {{ ui.practiceSectionCount('work', 'openTasks') }} · Overdue {{ ui.practiceSectionCount('work', 'overdueTasks') }}</p>
-          <p class="muted">{{ $any(dash.work)?.['note'] || '' }}</p>
+          <p class="muted">Assignments {{ ui.practiceSectionCount('work', 'openAssignments') }}</p>
         </article>
         <article class="panel compact">
-          <h3>Compliance <span class="badge warn" *ngIf="!ui.practiceSectionLive('compliance')">Phase 3</span></h3>
-          <p class="muted">{{ $any(dash.compliance)?.['placeholder'] || 'Statutory calendar later' }}</p>
+          <h3>Compliance <span class="badge" *ngIf="ui.practiceSectionLive('compliance')">live</span></h3>
+          <p>Due week {{ ui.practiceSectionCount('compliance', 'dueThisWeek') }} · Overdue {{ ui.practiceSectionCount('compliance', 'overdue') }}</p>
+          <p class="muted">Masters {{ ui.practiceSectionCount('compliance', 'masterItems') }} · Filed {{ ui.practiceSectionCount('compliance', 'filed') }}</p>
         </article>
         <article class="panel compact">
           <h3>Financial <span class="badge warn" *ngIf="!ui.practiceSectionLive('financial')">Phase 5</span></h3>
@@ -51,6 +52,8 @@
       <div class="row wrap" *ngIf="ui.isPracticeFirm()">
         <button type="button" class="btn" (click)="ui.setModule('catalogue')">Catalogue</button>
         <button type="button" class="btn" (click)="ui.setModule('proposals')">Proposals</button>
+        <button type="button" class="btn" (click)="ui.setModule('work')">Work</button>
+        <button type="button" class="btn" (click)="ui.setModule('compliance')">Compliance</button>
         <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
           Seed catalogue
         </button>

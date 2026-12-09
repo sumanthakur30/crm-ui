@@ -52,6 +52,24 @@
         Proposals
       </a>
       <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/work"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'work'"
+      >
+        Work
+      </a>
+      <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/compliance"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'compliance'"
+      >
+        Compliance
+      </a>
+      <a
         *ngIf="ui.can('campaigns')"
         routerLink="/campaigns"
         routerLinkActive="primary"

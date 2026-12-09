@@ -1,0 +1,106 @@
+<div class="grid-2">
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>Compliance master</h2>
+      <div class="row wrap">
+        <button type="button" class="btn" (click)="ui.loadPracticeComplianceItems()">Refresh</button>
+        <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCompliance()">
+          Seed defaults
+        </button>
+      </div>
+    </div>
+    <p class="hint">Configurable due dates with effective date, source ref, and change history. Filing never marks FILED without confirmation fields.</p>
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Freq</th>
+          <th>Due day</th>
+          <th>Effective</th>
+          <th>Source</th>
+          <th>Active</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of ui.practiceComplianceItems">
+          <td>{{ c['code'] }}</td>
+          <td>{{ c['name'] }}</td>
+          <td>{{ c['frequency'] }}</td>
+          <td>{{ c['dueDayOfMonth'] || '—' }}</td>
+          <td>{{ c['effectiveFrom'] || '—' }}</td>
+          <td class="muted">{{ c['sourceRef'] || '—' }}</td>
+          <td>{{ c['active'] ? 'Y' : 'N' }}</td>
+        </tr>
+        <tr *ngIf="!ui.practiceComplianceItems.length">
+          <td colspan="7" class="muted">No compliance items — seed defaults for GST/IT/ROC stubs.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>Month calendar</h2>
+      <div class="row wrap">
+        <label>From <input type="date" [(ngModel)]="ui.complianceCalendarFrom" name="calFrom" /></label>
+        <label>To <input type="date" [(ngModel)]="ui.complianceCalendarTo" name="calTo" /></label>
+        <label>Client id <input type="number" [(ngModel)]="ui.complianceCalendarAccountId" name="calAcct" /></label>
+        <label>Assignee <input [(ngModel)]="ui.complianceCalendarAssignee" name="calAsg" /></label>
+        <button type="button" class="btn primary" (click)="ui.loadPracticeComplianceCalendar()">Load</button>
+      </div>
+    </div>
+    <p class="hint" *ngIf="ui.practiceComplianceCalendar as cal">
+      {{ cal['from'] }} → {{ cal['to'] }} · {{ cal['count'] || 0 }} due items
+    </p>
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Due</th>
+          <th>Title</th>
+          <th>Client</th>
+          <th>Assignee</th>
+          <th>Status</th>
+          <th>Compliance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of ui.practiceComplianceEvents">
+          <td>{{ e['dueDate'] || '—' }}</td>
+          <td>{{ e['title'] }}</td>
+          <td>{{ e['accountId'] }}</td>
+          <td>{{ e['assigneeUserId'] || '—' }}</td>
+          <td>{{ e['status'] }}</td>
+          <td>{{ e['complianceStatus'] || '—' }}</td>
+        </tr>
+        <tr *ngIf="!ui.practiceComplianceEvents.length">
+          <td colspan="6" class="muted">No due work in this range.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <h2>Reminders (scaffold)</h2>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.loadPracticeReminders()">Refresh</button>
+      <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.processPracticeReminders()">
+        Process due
+      </button>
+    </div>
+  </div>
+  <p class="hint">Configurable intervals; IN_APP / notification-table stubs.</p>
+  <ul class="member-list">
+    <li *ngFor="let r of ui.practiceReminders">
+      <strong>#{{ r['id'] }}</strong>
+      <span class="muted">
+        {{ r['targetType'] }} {{ r['targetId'] }} · {{ r['remindAt'] }} · {{ r['status'] }} · every
+        {{ r['intervalDays'] }}d · {{ r['channel'] }}
+      </span>
+      <span *ngIf="r['message']"> — {{ r['message'] }}</span>
+    </li>
+    <li *ngIf="!ui.practiceReminders.length" class="muted">No reminders yet.</li>
+  </ul>
+</section>

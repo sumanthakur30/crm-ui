@@ -5,6 +5,7 @@ import { CampaignsDeskComponent } from './features/desks/campaigns-desk.componen
 import { CasesDeskComponent } from './features/desks/cases-desk.component';
 import { CatalogueDeskComponent } from './features/desks/catalogue-desk.component';
 import { CommissionDeskComponent } from './features/desks/commission-desk.component';
+import { ComplianceDeskComponent } from './features/desks/compliance-desk.component';
 import { DealsDeskComponent } from './features/desks/deals-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { HomeDeskComponent } from './features/desks/home-desk.component';
@@ -15,6 +16,7 @@ import { PoliciesDeskComponent } from './features/desks/policies-desk.component'
 import { ProposalsDeskComponent } from './features/desks/proposals-desk.component';
 import { QuotesDeskComponent } from './features/desks/quotes-desk.component';
 import { RenewalsDeskComponent } from './features/desks/renewals-desk.component';
+import { WorkDeskComponent } from './features/desks/work-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
 const routes: Routes = [
@@ -28,6 +30,8 @@ const routes: Routes = [
   { path: 'accounts', component: AccountsDeskComponent },
   { path: 'catalogue', component: CatalogueDeskComponent },
   { path: 'proposals', component: ProposalsDeskComponent },
+  { path: 'work', component: WorkDeskComponent },
+  { path: 'compliance', component: ComplianceDeskComponent },
   { path: 'campaigns', component: CampaignsDeskComponent },
   { path: 'cases', component: CasesDeskComponent },
   { path: 'policies', component: PoliciesDeskComponent },

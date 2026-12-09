@@ -793,7 +793,15 @@
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'work'">
-    <p class="hint">Assignments and practice tasks wire in Phase 3. Linked CRM work below.</p>
+    <p class="hint" *ngIf="ui.isPracticeFirm()">Practice assignments / tasks for this client (Phase 3).</p>
+    <ul class="member-list" *ngIf="ui.isPracticeFirm()">
+      <li *ngFor="let a of ui.practiceAssignments">
+        <strong>#{{ a['id'] }}</strong>
+        <span class="muted">{{ a['title'] }} · {{ a['periodKey'] }} · {{ a['status'] }} · due {{ a['dueDate'] || '—' }}</span>
+      </li>
+      <li *ngIf="!ui.practiceAssignments.length" class="muted">No assignments — open Work desk to create or generate.</li>
+    </ul>
+    <button type="button" class="btn" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('work')">Open Work</button>
     <ul class="member-list">
       <li *ngFor="let o of ui.accountSummaryRows('opportunities')">
         <strong>#{{ o['id'] }}</strong>
@@ -804,7 +812,18 @@
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'compliance'">
-    <p class="hint">Statutory compliance calendar arrives in Phase 3. Tab is wired for Client 360.</p>
+    <p class="hint" *ngIf="ui.isPracticeFirm()">Compliance due items for this client. Filing requires acknowledgment confirmation.</p>
+    <ul class="member-list" *ngIf="ui.isPracticeFirm()">
+      <li *ngFor="let a of ui.practiceAssignments">
+        <ng-container *ngIf="a['complianceItemId'] || a['complianceStatus']">
+          <strong>{{ a['title'] }}</strong>
+          <span class="muted">{{ a['complianceStatus'] || '—' }} · due {{ a['dueDate'] || '—' }} · filed {{ a['filedConfirmed'] ? 'yes' : 'no' }}</span>
+        </ng-container>
+      </li>
+      <li *ngIf="!ui.practiceAssignments.length" class="muted">No compliance assignments yet.</li>
+    </ul>
+    <button type="button" class="btn" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('compliance')">Open Compliance</button>
+    <p class="hint" *ngIf="!ui.isPracticeFirm()">Statutory compliance calendar is for CA/CS practice workspaces.</p>
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'finance'">
