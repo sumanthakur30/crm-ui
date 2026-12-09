@@ -1,0 +1,105 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>New proposal / engagement letter</h2>
+    <p class="hint">Create, revise, print/PDF. Accept assigns catalogue lines as client subscriptions.</p>
+    <form class="form" (ngSubmit)="ui.createPracticeProposal()">
+      <label>Title * <input required [(ngModel)]="ui.proposalForm.title" name="ppTitle" /></label>
+      <div class="row wrap">
+        <label>Account id <input type="number" [(ngModel)]="ui.proposalForm.accountId" name="ppAcct" /></label>
+        <label>Lead id <input type="number" [(ngModel)]="ui.proposalForm.leadId" name="ppLead" /></label>
+      </div>
+      <label>Valid until <input type="date" [(ngModel)]="ui.proposalForm.validUntil" name="ppValid" /></label>
+      <label>
+        Engagement letter
+        <textarea rows="5" [(ngModel)]="ui.proposalForm.engagementLetter" name="ppLetter"></textarea>
+      </label>
+      <label>
+        Terms
+        <textarea rows="2" [(ngModel)]="ui.proposalForm.terms" name="ppTerms"></textarea>
+      </label>
+      <h3>Line (optional)</h3>
+      <div class="row wrap">
+        <label>
+          Service
+          <select [(ngModel)]="ui.proposalForm.lineServiceItemId" name="ppSvc">
+            <option [ngValue]="null">Custom / none</option>
+            <option *ngFor="let s of ui.practiceServices" [ngValue]="s['id']">
+              {{ s['code'] }} — {{ s['name'] }}
+            </option>
+          </select>
+        </label>
+        <label>Service name <input [(ngModel)]="ui.proposalForm.lineServiceName" name="ppSvcName" /></label>
+        <label>Fee <input type="number" [(ngModel)]="ui.proposalForm.lineFeeAmount" name="ppFee" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.proposalForm.lineFeeFrequency" name="ppFreq">
+            <option value="ONE_TIME">ONE_TIME</option>
+            <option value="MONTHLY">MONTHLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="YEARLY">YEARLY</option>
+          </select>
+        </label>
+        <label class="row">
+          <input type="checkbox" [(ngModel)]="ui.proposalForm.lineRetainership" name="ppRet" /> Retainership
+        </label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save draft</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Filters</h2>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.proposalFilterStatus" name="ppStatus" (ngModelChange)="ui.loadPracticeProposals()">
+        <option value="">All statuses</option>
+        <option value="DRAFT">DRAFT</option>
+        <option value="SENT">SENT</option>
+        <option value="ACCEPTED">ACCEPTED</option>
+        <option value="REJECTED">REJECTED</option>
+        <option value="SUPERSEDED">SUPERSEDED</option>
+      </select>
+      <button type="button" class="btn" (click)="ui.loadPracticeProposals()">Refresh</button>
+      <button type="button" class="btn" (click)="ui.loadPracticeCatalogue()">Load catalogue</button>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Proposals</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Number</th>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Ver</th>
+          <th>Fee</th>
+          <th>Account</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of ui.practiceProposals">
+          <td>{{ p['proposalNumber'] }}</td>
+          <td>{{ p['title'] }}</td>
+          <td><span class="badge">{{ p['status'] }}</span></td>
+          <td>{{ p['versionNo'] }}</td>
+          <td>{{ p['feeTotal'] }} {{ p['currency'] }}</td>
+          <td>{{ p['accountId'] || '—' }}</td>
+          <td class="row wrap">
+            <button type="button" class="btn ghost" (click)="ui.sendPracticeProposal(p['id'])">Send</button>
+            <button type="button" class="btn ghost" (click)="ui.revisePracticeProposal(p['id'])">Revise</button>
+            <button type="button" class="btn ghost" (click)="ui.acceptPracticeProposal(p['id'])">Accept</button>
+            <a class="btn ghost" [href]="ui.practiceProposalPrintHref(p['id'])" target="_blank" rel="noopener">Print</a>
+            <a class="btn ghost" [href]="ui.practiceProposalPdfHref(p['id'])" target="_blank" rel="noopener">PDF</a>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.practiceProposals.length">
+          <td colspan="7" class="muted">No proposals yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

@@ -626,8 +626,136 @@ export class CrmApiService {
     return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/service-categories`);
   }
 
+  createPracticeServiceCategory(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/service-categories`, body);
+  }
+
+  updatePracticeServiceCategory(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(
+      `${this.base}/practice/service-categories/${id}`,
+      body
+    );
+  }
+
+  deletePracticeServiceCategory(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/practice/service-categories/${id}`);
+  }
+
   seedPracticeServiceCategories(): Observable<Record<string, unknown>[]> {
     return this.http.post<Record<string, unknown>[]>(`${this.base}/practice/service-categories/seed`, {});
+  }
+
+  listPracticeServices(categoryId?: number): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (categoryId != null) {
+      params = params.set('categoryId', categoryId);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/services`, { params });
+  }
+
+  createPracticeService(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/services`, body);
+  }
+
+  updatePracticeService(id: number, body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/services/${id}`, body);
+  }
+
+  deletePracticeService(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/practice/services/${id}`);
+  }
+
+  seedPracticeCatalogue(): Observable<Record<string, unknown>[]> {
+    return this.http.post<Record<string, unknown>[]>(`${this.base}/practice/services/seed`, {});
+  }
+
+  listPracticeSubscriptions(accountId?: number, status?: string): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (accountId != null) {
+      params = params.set('accountId', accountId);
+    }
+    if (status) {
+      params = params.set('status', status);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/subscriptions`, { params });
+  }
+
+  createPracticeSubscription(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/subscriptions`, body);
+  }
+
+  updatePracticeSubscription(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/subscriptions/${id}`, body);
+  }
+
+  deletePracticeSubscription(id: number): Observable<Record<string, unknown>> {
+    return this.http.delete<Record<string, unknown>>(`${this.base}/practice/subscriptions/${id}`);
+  }
+
+  listPracticeProposals(opts?: {
+    accountId?: number;
+    leadId?: number;
+    status?: string;
+  }): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (opts?.accountId != null) {
+      params = params.set('accountId', opts.accountId);
+    }
+    if (opts?.leadId != null) {
+      params = params.set('leadId', opts.leadId);
+    }
+    if (opts?.status) {
+      params = params.set('status', opts.status);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/proposals`, { params });
+  }
+
+  getPracticeProposal(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/proposals/${id}`);
+  }
+
+  createPracticeProposal(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/proposals`, body);
+  }
+
+  updatePracticeProposal(id: number, body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/proposals/${id}`, body);
+  }
+
+  revisePracticeProposal(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/proposals/${id}/revise`, {});
+  }
+
+  sendPracticeProposal(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/proposals/${id}/send`, {});
+  }
+
+  acceptPracticeProposal(
+    id: number,
+    body?: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/proposals/${id}/accept`,
+      body || {}
+    );
+  }
+
+  rejectPracticeProposal(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/proposals/${id}/reject`, {});
+  }
+
+  practiceProposalPdfUrl(id: number): string {
+    return `${this.base}/practice/proposals/${id}/pdf`;
+  }
+
+  practiceProposalPrintUrl(id: number): string {
+    return `${this.base}/practice/proposals/${id}/print`;
   }
 
   practiceEntityMeta(): Observable<{ entityTypes: string[]; clientStatuses: string[] }> {

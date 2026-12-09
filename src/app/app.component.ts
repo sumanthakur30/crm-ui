@@ -210,6 +210,41 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly practiceClientStatuses = ['PROSPECT', 'ACTIVE', 'ON_HOLD', 'INACTIVE', 'CLOSED'];
   practiceDashboard: PracticeDashboard | null = null;
   practiceCategories: Record<string, unknown>[] = [];
+  practiceServices: Record<string, unknown>[] = [];
+  practiceSubscriptions: Record<string, unknown>[] = [];
+  practiceProposals: Record<string, unknown>[] = [];
+  proposalFilterStatus = '';
+  practiceServiceForm = {
+    categoryId: null as number | null,
+    code: '',
+    name: '',
+    description: '',
+    defaultFee: null as number | null,
+    feeFrequency: 'YEARLY',
+  };
+  subscriptionForm = {
+    accountId: null as number | null,
+    serviceItemId: null as number | null,
+    serviceName: '',
+    feeAmount: null as number | null,
+    feeFrequency: 'YEARLY',
+    retainership: true,
+    billingDay: 1 as number | null,
+    notes: '',
+  };
+  proposalForm = {
+    title: '',
+    accountId: null as number | null,
+    leadId: null as number | null,
+    validUntil: '',
+    engagementLetter: '',
+    terms: '',
+    lineServiceItemId: null as number | null,
+    lineServiceName: '',
+    lineFeeAmount: null as number | null,
+    lineFeeFrequency: 'YEARLY',
+    lineRetainership: true,
+  };
 
   contactForm = {
     displayName: '',
@@ -218,9 +253,17 @@ export class AppComponent implements OnInit, OnDestroy {
     title: '',
   };
 
-  /** Sprint 2 / Practice Phase 1 — Client 360 drawer tabs */
-  accountTab: 'overview' | 'contacts' | 'work' | 'compliance' | 'finance' | 'documents' | 'timeline' | 'erp' =
-    'overview';
+  /** Sprint 2 / Practice — Client 360 drawer tabs */
+  accountTab:
+    | 'overview'
+    | 'contacts'
+    | 'services'
+    | 'work'
+    | 'compliance'
+    | 'finance'
+    | 'documents'
+    | 'timeline'
+    | 'erp' = 'overview';
   accountSummary: Record<string, unknown> | null = null;
   accountTimeline: TimelineItem[] = [];
   accountNoteDraft = '';
@@ -235,6 +278,9 @@ export class AppComponent implements OnInit, OnDestroy {
     accountGstin: '',
     accountPhone: '',
     accountEmail: '',
+    accountEntityType: 'OTHER',
+    accountClientStatus: 'ACTIVE',
+    accountPan: '',
     contactMode: 'CREATE' as 'CREATE' | 'EXISTING' | 'NONE',
     contactId: null as number | null,
     contactName: '',
@@ -729,6 +775,24 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadInsights();
     } else if (m === 'accounts') {
       this.loadAccounts();
+    } else if (m === 'catalogue') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Catalogue is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticeCatalogue();
+    } else if (m === 'proposals') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Proposals are for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticeCatalogue();
+      this.loadPracticeProposals();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
     } else if (m === 'campaigns') {
       this.loadCampaigns();
     } else if (m === 'ops') {
@@ -1171,9 +1235,14 @@ export class AppComponent implements OnInit, OnDestroy {
     this.selectedAccount = account;
     this.accountTab = 'overview';
     this.accountNoteDraft = '';
+    this.subscriptionForm.accountId = account.id;
     this.loadContactsForAccount(account.id);
     this.loadAccountDetail(account.id);
     this.loadAccountPolicies(account.id);
+    if (this.isPracticeFirm()) {
+      this.loadPracticeSubscriptions(account.id);
+      this.loadPracticeCatalogue();
+    }
   }
 
   closeAccount(): void {
@@ -1183,11 +1252,19 @@ export class AppComponent implements OnInit, OnDestroy {
     this.accountNoteDraft = '';
     this.contacts = [];
     this.accountPolicies = [];
+    this.practiceSubscriptions = [];
   }
 
   loadAccountDetail(accountId: number): void {
     this.api.getClient360(accountId).subscribe({
-      next: (s) => (this.accountSummary = s || null),
+      next: (s) => {
+        this.accountSummary = s || null;
+        const subs = s?.['subscriptions'];
+        if (Array.isArray(subs)) {
+          this.practiceSubscriptions = subs as Record<string, unknown>[];
+        }
+        this.uiChange.notify();
+      },
       error: () => {
         this.api.getAccountSummary(accountId).subscribe({
           next: (s) => (this.accountSummary = s || null),
@@ -1244,6 +1321,310 @@ export class AppComponent implements OnInit, OnDestroy {
         this.setError(err, 'Seed service categories failed');
       },
     });
+  }
+
+  loadPracticeCatalogue(): void {
+    this.api.listPracticeServiceCategories().subscribe({
+      next: (rows) => {
+        this.practiceCategories = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceCategories = [];
+      },
+    });
+    this.api.listPracticeServices().subscribe({
+      next: (rows) => {
+        this.practiceServices = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceServices = [];
+      },
+    });
+  }
+
+  seedPracticeCatalogue(): void {
+    this.busy = true;
+    this.api.seedPracticeCatalogue().subscribe({
+      next: (rows) => {
+        this.busy = false;
+        this.practiceServices = rows || [];
+        this.message = `Seeded catalogue (${this.practiceServices.length} services)`;
+        this.loadPracticeCatalogue();
+        this.loadPracticeDashboard();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Seed catalogue failed');
+      },
+    });
+  }
+
+  createPracticeServiceItem(): void {
+    const f = this.practiceServiceForm;
+    if (f.categoryId == null || !f.code.trim() || !f.name.trim()) {
+      this.error = 'Category, code, and name are required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeService({
+        categoryId: f.categoryId,
+        code: f.code.trim(),
+        name: f.name.trim(),
+        description: f.description || undefined,
+        defaultFee: f.defaultFee,
+        feeFrequency: f.feeFrequency,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Service saved';
+          this.practiceServiceForm = {
+            categoryId: f.categoryId,
+            code: '',
+            name: '',
+            description: '',
+            defaultFee: null,
+            feeFrequency: 'YEARLY',
+          };
+          this.loadPracticeCatalogue();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Save service failed');
+        },
+      });
+  }
+
+  deletePracticeServiceItem(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.deletePracticeService(n).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Service removed';
+        this.loadPracticeCatalogue();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete service failed');
+      },
+    });
+  }
+
+  loadPracticeSubscriptions(accountId?: number): void {
+    this.api.listPracticeSubscriptions(accountId).subscribe({
+      next: (rows) => {
+        this.practiceSubscriptions = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceSubscriptions = [];
+      },
+    });
+  }
+
+  createPracticeSubscription(): void {
+    const f = this.subscriptionForm;
+    const accountId = f.accountId ?? this.selectedAccount?.id ?? null;
+    if (accountId == null) {
+      this.error = 'Account id required for subscription';
+      return;
+    }
+    if (!f.serviceItemId && !f.serviceName.trim()) {
+      this.error = 'Pick a catalogue service or enter a service name';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeSubscription({
+        accountId,
+        serviceItemId: f.serviceItemId,
+        serviceName: f.serviceName || undefined,
+        feeAmount: f.feeAmount,
+        feeFrequency: f.feeFrequency,
+        retainership: f.retainership,
+        billingDay: f.billingDay,
+        notes: f.notes || undefined,
+        status: 'ACTIVE',
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Subscription attached';
+          this.loadPracticeSubscriptions(accountId);
+          this.loadAccountDetail(accountId);
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create subscription failed');
+        },
+      });
+  }
+
+  deletePracticeSubscription(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.deletePracticeSubscription(n).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Subscription removed';
+        const accountId = this.selectedAccount?.id;
+        if (accountId != null) {
+          this.loadPracticeSubscriptions(accountId);
+        }
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete subscription failed');
+      },
+    });
+  }
+
+  loadPracticeProposals(): void {
+    this.api
+      .listPracticeProposals({
+        status: this.proposalFilterStatus || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.practiceProposals = rows || [];
+          this.uiChange.notify();
+        },
+        error: (err) => {
+          this.practiceProposals = [];
+          this.setError(err, 'Load proposals failed');
+        },
+      });
+  }
+
+  createPracticeProposal(): void {
+    const f = this.proposalForm;
+    if (!f.title.trim()) {
+      this.error = 'Proposal title is required';
+      return;
+    }
+    const lines: Record<string, unknown>[] = [];
+    if (f.lineServiceItemId != null || f.lineServiceName.trim() || f.lineFeeAmount != null) {
+      lines.push({
+        serviceItemId: f.lineServiceItemId,
+        serviceName: f.lineServiceName || undefined,
+        feeAmount: f.lineFeeAmount,
+        feeFrequency: f.lineFeeFrequency,
+        retainership: f.lineRetainership,
+      });
+    }
+    this.busy = true;
+    this.api
+      .createPracticeProposal({
+        title: f.title.trim(),
+        accountId: f.accountId,
+        leadId: f.leadId,
+        validUntil: f.validUntil || undefined,
+        engagementLetter: f.engagementLetter || undefined,
+        terms: f.terms || undefined,
+        lines,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Proposal draft saved';
+          this.proposalForm = {
+            title: '',
+            accountId: f.accountId,
+            leadId: null,
+            validUntil: '',
+            engagementLetter: '',
+            terms: '',
+            lineServiceItemId: null,
+            lineServiceName: '',
+            lineFeeAmount: null,
+            lineFeeFrequency: 'YEARLY',
+            lineRetainership: true,
+          };
+          this.loadPracticeProposals();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create proposal failed');
+        },
+      });
+  }
+
+  sendPracticeProposal(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.sendPracticeProposal(n).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Proposal marked SENT';
+        this.loadPracticeProposals();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Send proposal failed');
+      },
+    });
+  }
+
+  revisePracticeProposal(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.revisePracticeProposal(n).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Proposal revised (new draft version)';
+        this.loadPracticeProposals();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Revise proposal failed');
+      },
+    });
+  }
+
+  acceptPracticeProposal(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.acceptPracticeProposal(n, {}).subscribe({
+      next: (res) => {
+        this.busy = false;
+        const subs = Array.isArray(res['subscriptions']) ? (res['subscriptions'] as unknown[]).length : 0;
+        this.message = `Proposal accepted · ${subs} subscription(s)`;
+        this.loadPracticeProposals();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Accept proposal failed');
+      },
+    });
+  }
+
+  practiceProposalPrintHref(id: unknown): string {
+    return this.api.practiceProposalPrintUrl(Number(id));
+  }
+
+  practiceProposalPdfHref(id: unknown): string {
+    return this.api.practiceProposalPdfUrl(Number(id));
   }
 
   practiceSectionCount(section: keyof PracticeDashboard, key: string): string {
@@ -1338,6 +1719,9 @@ export class AppComponent implements OnInit, OnDestroy {
       accountGstin: '',
       accountPhone: src?.phone || '',
       accountEmail: src?.email || '',
+      accountEntityType: 'OTHER',
+      accountClientStatus: 'ACTIVE',
+      accountPan: '',
       contactMode: src?.contactId ? 'EXISTING' : 'CREATE',
       contactId: src?.contactId ?? null,
       contactName: src?.displayName || '',
@@ -1381,6 +1765,9 @@ export class AppComponent implements OnInit, OnDestroy {
                 gstin: f.accountGstin || undefined,
                 phone: f.accountPhone || undefined,
                 email: f.accountEmail || undefined,
+                entityType: f.accountEntityType || undefined,
+                clientStatus: f.accountClientStatus || 'ACTIVE',
+                pan: f.accountPan || undefined,
               }
             : null,
         contactMode: f.contactMode,

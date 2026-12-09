@@ -1,0 +1,102 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Service categories (A–F)</h2>
+    <p class="hint">GST · IT · ROC/MCA · Audit · Accounting · Other — stored in CRM, not hardcoded-only.</p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
+        Seed defaults
+      </button>
+      <button type="button" class="btn" (click)="ui.loadPracticeCatalogue()">Refresh</button>
+    </div>
+    <div class="table-wrap" style="margin-top: 0.75rem">
+      <table>
+        <thead>
+          <tr>
+            <th>Letter</th>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Active</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of ui.practiceCategories">
+            <td>{{ c['letter'] || '—' }}</td>
+            <td>{{ c['code'] }}</td>
+            <td>{{ c['name'] }}</td>
+            <td>{{ c['active'] ? 'yes' : 'no' }}</td>
+          </tr>
+          <tr *ngIf="!ui.practiceCategories.length">
+            <td colspan="4" class="muted">No categories — seed defaults for this firm.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Add catalogue service</h2>
+    <form class="form" (ngSubmit)="ui.createPracticeServiceItem()">
+      <label>
+        Category *
+        <select required [(ngModel)]="ui.practiceServiceForm.categoryId" name="svcCat">
+          <option [ngValue]="null" disabled>Pick category</option>
+          <option *ngFor="let c of ui.practiceCategories" [ngValue]="c['id']">
+            {{ c['letter'] ? c['letter'] + ' · ' : '' }}{{ c['code'] }} — {{ c['name'] }}
+          </option>
+        </select>
+      </label>
+      <label>Code * <input required [(ngModel)]="ui.practiceServiceForm.code" name="svcCode" /></label>
+      <label>Name * <input required [(ngModel)]="ui.practiceServiceForm.name" name="svcName" /></label>
+      <label>Description <input [(ngModel)]="ui.practiceServiceForm.description" name="svcDesc" /></label>
+      <div class="row wrap">
+        <label>Default fee <input type="number" [(ngModel)]="ui.practiceServiceForm.defaultFee" name="svcFee" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.practiceServiceForm.feeFrequency" name="svcFreq">
+            <option value="ONE_TIME">ONE_TIME</option>
+            <option value="MONTHLY">MONTHLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="YEARLY">YEARLY</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save service</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Catalogue services</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Fee</th>
+          <th>Frequency</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let s of ui.practiceServices">
+          <td>{{ s['id'] }}</td>
+          <td>{{ s['code'] }}</td>
+          <td>{{ s['name'] }}</td>
+          <td>{{ s['categoryId'] }}</td>
+          <td>{{ s['defaultFee'] ?? '—' }}</td>
+          <td>{{ s['feeFrequency'] }}</td>
+          <td>
+            <button type="button" class="btn ghost" (click)="ui.deletePracticeServiceItem(s['id'])">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.practiceServices.length">
+          <td colspan="7" class="muted">No services yet — seed or add above.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

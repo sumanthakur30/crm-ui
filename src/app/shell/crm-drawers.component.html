@@ -168,12 +168,22 @@
         </select>
       </label>
       <ng-container *ngIf="ui.partyConvertForm.accountMode === 'CREATE'">
-        <input class="full" [(ngModel)]="ui.partyConvertForm.accountName" name="pcAcctName" placeholder="Account name" />
+        <input class="full" [(ngModel)]="ui.partyConvertForm.accountName" name="pcAcctName" placeholder="Account / client name" />
         <div class="row wrap">
           <input [(ngModel)]="ui.partyConvertForm.accountGstin" name="pcGstin" placeholder="GSTIN" />
           <input [(ngModel)]="ui.partyConvertForm.accountPhone" name="pcAcctPhone" placeholder="Phone" />
           <input [(ngModel)]="ui.partyConvertForm.accountEmail" name="pcAcctEmail" placeholder="Email" />
         </div>
+        <div class="row wrap" *ngIf="ui.isPracticeFirm()">
+          <select [(ngModel)]="ui.partyConvertForm.accountEntityType" name="pcEntity">
+            <option *ngFor="let t of ui.practiceEntityTypes" [ngValue]="t">{{ t }}</option>
+          </select>
+          <select [(ngModel)]="ui.partyConvertForm.accountClientStatus" name="pcClientStatus">
+            <option *ngFor="let s of ui.practiceClientStatuses" [ngValue]="s">{{ s }}</option>
+          </select>
+          <input [(ngModel)]="ui.partyConvertForm.accountPan" name="pcPan" placeholder="PAN" />
+        </div>
+        <p class="hint" *ngIf="ui.isPracticeFirm()">Practice convert sets Client Master fields and defaults status to ACTIVE.</p>
       </ng-container>
       <select
         *ngIf="ui.partyConvertForm.accountMode === 'EXISTING'"
@@ -635,6 +645,15 @@
     <button type="button" class="btn" [class.primary]="ui.accountTab === 'contacts'" (click)="ui.accountTab = 'contacts'">
       Contacts
     </button>
+    <button
+      *ngIf="ui.isPracticeFirm()"
+      type="button"
+      class="btn"
+      [class.primary]="ui.accountTab === 'services'"
+      (click)="ui.accountTab = 'services'"
+    >
+      Services
+    </button>
     <button type="button" class="btn" [class.primary]="ui.accountTab === 'work'" (click)="ui.accountTab = 'work'">
       Work
     </button>
@@ -723,6 +742,54 @@
       </li>
       <li *ngIf="!ui.contacts.length" class="muted">No contacts — add from the Clients desk.</li>
     </ul>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'services' && ui.isPracticeFirm()">
+    <p class="hint">Client service subscriptions / retainership (Phase 2). Pick from firm catalogue.</p>
+    <form class="form" (ngSubmit)="ui.createPracticeSubscription()">
+      <label>
+        Catalogue service
+        <select [(ngModel)]="ui.subscriptionForm.serviceItemId" name="subSvc">
+          <option [ngValue]="null">Custom name</option>
+          <option *ngFor="let s of ui.practiceServices" [ngValue]="s['id']">
+            {{ s['code'] }} — {{ s['name'] }}
+          </option>
+        </select>
+      </label>
+      <label *ngIf="ui.subscriptionForm.serviceItemId == null">
+        Service name
+        <input [(ngModel)]="ui.subscriptionForm.serviceName" name="subName" />
+      </label>
+      <div class="row wrap">
+        <label>Fee <input type="number" [(ngModel)]="ui.subscriptionForm.feeAmount" name="subFee" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.subscriptionForm.feeFrequency" name="subFreq">
+            <option value="ONE_TIME">ONE_TIME</option>
+            <option value="MONTHLY">MONTHLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="YEARLY">YEARLY</option>
+          </select>
+        </label>
+        <label class="row">
+          <input type="checkbox" [(ngModel)]="ui.subscriptionForm.retainership" name="subRet" /> Retainership
+        </label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Attach service</button>
+    </form>
+    <ul class="member-list" style="margin-top: 0.75rem">
+      <li *ngFor="let s of ui.practiceSubscriptions">
+        <strong>{{ s['serviceName'] }}</strong>
+        <span class="muted">
+          {{ s['status'] }} · ₹{{ s['feeAmount'] }} / {{ s['feeFrequency'] }}
+          <span *ngIf="s['retainership']"> · retainership</span>
+        </span>
+        <button type="button" class="btn ghost" (click)="ui.deletePracticeSubscription(s['id'])">Remove</button>
+      </li>
+      <li *ngIf="!ui.practiceSubscriptions.length" class="muted">No subscriptions on this client.</li>
+    </ul>
+    <button type="button" class="btn" (click)="ui.setModule('catalogue')">Open catalogue</button>
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'work'">

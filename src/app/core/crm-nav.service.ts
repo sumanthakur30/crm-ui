@@ -9,6 +9,8 @@ export type CrmModuleId =
   | 'insights'
   | 'campaigns'
   | 'accounts'
+  | 'catalogue'
+  | 'proposals'
   | 'ops'
   | 'cases'
   | 'policies'
@@ -23,6 +25,8 @@ export const CRM_MODULES: CrmModuleId[] = [
   'quotes',
   'insights',
   'accounts',
+  'catalogue',
+  'proposals',
   'campaigns',
   'ops',
   'cases',
