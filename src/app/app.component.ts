@@ -36,6 +36,7 @@ import {
   Lead,
   Opportunity,
   Pipeline,
+  PracticeDashboard,
   Quotation,
   Sequence,
   SequenceStep,
@@ -180,12 +181,35 @@ export class AppComponent implements OnInit, OnDestroy {
 
   accountForm = {
     name: '',
+    entityType: 'OTHER',
+    clientStatus: 'PROSPECT',
+    pan: '',
+    tan: '',
+    cin: '',
+    llpin: '',
+    tradeName: '',
     gstin: '',
     phone: '',
     email: '',
     stateCode: '',
     pincode: '',
   };
+
+  readonly practiceEntityTypes = [
+    'INDIVIDUAL',
+    'PROPRIETORSHIP',
+    'PARTNERSHIP',
+    'LLP',
+    'PVT_LTD',
+    'PUBLIC_LTD',
+    'TRUST',
+    'SOCIETY',
+    'SECTION_8',
+    'OTHER',
+  ];
+  readonly practiceClientStatuses = ['PROSPECT', 'ACTIVE', 'ON_HOLD', 'INACTIVE', 'CLOSED'];
+  practiceDashboard: PracticeDashboard | null = null;
+  practiceCategories: Record<string, unknown>[] = [];
 
   contactForm = {
     displayName: '',
@@ -194,8 +218,9 @@ export class AppComponent implements OnInit, OnDestroy {
     title: '',
   };
 
-  /** Sprint 2 — account 360 drawer */
-  accountTab: 'overview' | 'timeline' | 'erp' = 'overview';
+  /** Sprint 2 / Practice Phase 1 — Client 360 drawer tabs */
+  accountTab: 'overview' | 'contacts' | 'work' | 'compliance' | 'finance' | 'documents' | 'timeline' | 'erp' =
+    'overview';
   accountSummary: Record<string, unknown> | null = null;
   accountTimeline: TimelineItem[] = [];
   accountNoteDraft = '';
@@ -695,6 +720,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (m === 'home') {
       this.loadMyDay();
+      this.loadPracticeDashboard();
     } else if (m === 'deals') {
       this.loadOpportunities();
     } else if (m === 'quotes') {
@@ -1160,14 +1186,78 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadAccountDetail(accountId: number): void {
-    this.api.getAccountSummary(accountId).subscribe({
+    this.api.getClient360(accountId).subscribe({
       next: (s) => (this.accountSummary = s || null),
-      error: (err) => {
-        this.accountSummary = null;
-        this.setError(err, 'Failed to load account summary');
+      error: () => {
+        this.api.getAccountSummary(accountId).subscribe({
+          next: (s) => (this.accountSummary = s || null),
+          error: (err) => {
+            this.accountSummary = null;
+            this.setError(err, 'Failed to load account summary');
+          },
+        });
       },
     });
     this.loadAccountTimeline(accountId);
+  }
+
+  isPracticeFirm(): boolean {
+    const code = (this.workspace?.templateCode || this.templateCode || '').toUpperCase();
+    return code === 'CA_CS_PRACTICE' || code === 'PROFESSIONAL';
+  }
+
+  loadPracticeDashboard(): void {
+    this.api.practiceDashboard().subscribe({
+      next: (d) => {
+        this.practiceDashboard = d || null;
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceDashboard = null;
+      },
+    });
+    if (this.isPracticeFirm()) {
+      this.api.listPracticeServiceCategories().subscribe({
+        next: (rows) => {
+          this.practiceCategories = rows || [];
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceCategories = [];
+        },
+      });
+    }
+  }
+
+  seedPracticeCategories(): void {
+    this.busy = true;
+    this.api.seedPracticeServiceCategories().subscribe({
+      next: (rows) => {
+        this.busy = false;
+        this.practiceCategories = rows || [];
+        this.message = `Seeded ${this.practiceCategories.length} service categories`;
+        this.loadPracticeDashboard();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Seed service categories failed');
+      },
+    });
+  }
+
+  practiceSectionCount(section: keyof PracticeDashboard, key: string): string {
+    const block = this.practiceDashboard?.[section];
+    if (!block || typeof block !== 'object') {
+      return '—';
+    }
+    const v = (block as Record<string, unknown>)[key];
+    return v == null ? '—' : String(v);
+  }
+
+  practiceSectionLive(section: keyof PracticeDashboard): boolean {
+    const block = this.practiceDashboard?.[section];
+    return !!(block && typeof block === 'object' && (block as Record<string, unknown>)['live'] === true);
   }
 
   loadAccountTimeline(accountId: number): void {
@@ -1757,6 +1847,13 @@ export class AppComponent implements OnInit, OnDestroy {
     this.api
       .upsertAccount({
         name: this.accountForm.name.trim(),
+        entityType: this.accountForm.entityType || 'OTHER',
+        clientStatus: this.accountForm.clientStatus || 'PROSPECT',
+        pan: this.accountForm.pan || null,
+        tan: this.accountForm.tan || null,
+        cin: this.accountForm.cin || null,
+        llpin: this.accountForm.llpin || null,
+        tradeName: this.accountForm.tradeName || null,
         gstin: this.accountForm.gstin || null,
         phone: this.accountForm.phone || null,
         email: this.accountForm.email || null,
@@ -1768,7 +1865,21 @@ export class AppComponent implements OnInit, OnDestroy {
           this.busy = false;
           this.message = `Account ${account.name} saved`;
           this.error = '';
-          this.accountForm = { name: '', gstin: '', phone: '', email: '', stateCode: '', pincode: '' };
+          this.accountForm = {
+            name: '',
+            entityType: 'OTHER',
+            clientStatus: 'PROSPECT',
+            pan: '',
+            tan: '',
+            cin: '',
+            llpin: '',
+            tradeName: '',
+            gstin: '',
+            phone: '',
+            email: '',
+            stateCode: '',
+            pincode: '',
+          };
           this.loadAccounts();
           this.selectAccount(account);
         },

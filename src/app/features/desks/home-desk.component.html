@@ -1,8 +1,51 @@
 <div class="row wrap" style="margin-bottom: 0.75rem">
-      <button type="button" class="btn" (click)="ui.loadMyDay()">Refresh</button>
+      <button type="button" class="btn" (click)="ui.loadMyDay(); ui.loadPracticeDashboard()">Refresh</button>
       <button type="button" class="btn" (click)="ui.processSla()">Process SLA aging</button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="ui.isPracticeFirm()"
+        [disabled]="ui.busy"
+        (click)="ui.seedPracticeCategories()"
+      >
+        Seed service categories
+      </button>
       <span class="muted" *ngIf="ui.myDay as d">{{ d['timezone'] }} · as of {{ $any(d['asOf']) | date: 'short' }}</span>
     </div>
+    <section class="panel" *ngIf="ui.practiceDashboard as dash" style="margin-bottom: 0.75rem">
+      <div class="row between wrap">
+        <h2>Firm health</h2>
+        <span class="muted">{{ dash.asOf | date: 'short' }} · {{ dash.templateCode || '—' }}</span>
+      </div>
+      <div class="grid-3">
+        <article class="panel compact">
+          <h3>Business <span class="badge" *ngIf="ui.practiceSectionLive('business')">live</span></h3>
+          <p>Team {{ ui.practiceSectionCount('business', 'teamActive') }} · Categories {{ ui.practiceSectionCount('business', 'serviceCategories') }}</p>
+          <p class="muted">Open leads {{ ui.practiceSectionCount('business', 'openLeads') }} · Engagements {{ ui.practiceSectionCount('business', 'openEngagements') }}</p>
+        </article>
+        <article class="panel compact">
+          <h3>Client <span class="badge" *ngIf="ui.practiceSectionLive('client')">live</span></h3>
+          <p>Total {{ ui.practiceSectionCount('client', 'total') }} · Active {{ ui.practiceSectionCount('client', 'active') }}</p>
+          <p class="muted">Prospect {{ ui.practiceSectionCount('client', 'prospect') }}</p>
+        </article>
+        <article class="panel compact">
+          <h3>Work <span class="badge" *ngIf="ui.practiceSectionLive('work')">live</span></h3>
+          <p>Open tasks {{ ui.practiceSectionCount('work', 'openTasks') }} · Overdue {{ ui.practiceSectionCount('work', 'overdueTasks') }}</p>
+          <p class="muted">{{ $any(dash.work)?.['note'] || '' }}</p>
+        </article>
+        <article class="panel compact">
+          <h3>Compliance <span class="badge warn" *ngIf="!ui.practiceSectionLive('compliance')">Phase 3</span></h3>
+          <p class="muted">{{ $any(dash.compliance)?.['placeholder'] || 'Statutory calendar later' }}</p>
+        </article>
+        <article class="panel compact">
+          <h3>Financial <span class="badge warn" *ngIf="!ui.practiceSectionLive('financial')">Phase 5</span></h3>
+          <p class="muted">{{ $any(dash.financial)?.['placeholder'] || 'Practice invoices later' }}</p>
+        </article>
+      </div>
+      <p class="hint" *ngIf="ui.practiceCategories.length">
+        Service categories: <span *ngFor="let c of ui.practiceCategories; let last = last">{{ c['code'] }}{{ last ? '' : ', ' }}</span>
+      </p>
+    </section>
     <section class="panel">
       <div class="row between wrap">
         <h2>Calendar <span class="muted">{{ ui.weekLabel }}</span></h2>

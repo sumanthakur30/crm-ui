@@ -63,6 +63,14 @@ export interface Lead {
 export interface CrmAccount {
   id: number;
   name: string;
+  entityType?: string | null;
+  clientStatus?: string | null;
+  pan?: string | null;
+  tan?: string | null;
+  cin?: string | null;
+  llpin?: string | null;
+  tradeName?: string | null;
+  partnerOwnerUserId?: string | null;
   gstin?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -71,6 +79,18 @@ export interface CrmAccount {
   attributes?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** Firm dashboard five health sections (Phase 1). */
+export interface PracticeDashboard {
+  asOf?: string;
+  templateCode?: string | null;
+  practiceEnabled?: boolean;
+  business?: Record<string, unknown>;
+  client?: Record<string, unknown>;
+  work?: Record<string, unknown>;
+  compliance?: Record<string, unknown>;
+  financial?: Record<string, unknown>;
 }
 
 export interface CrmContact {
