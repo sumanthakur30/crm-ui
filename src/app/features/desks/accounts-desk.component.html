@@ -1,174 +1,127 @@
+<header class="page-head">
+  <div>
+    <h2>{{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      {{ ui.isPracticeFirm() ? 'Client directory — search, filter, open 360.' : 'Account directory — search and open detail.' }}
+      <span *ngIf="ui.accountListQuery.trim()"> · filtered {{ ui.filteredAccounts().length }}</span>
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.loadAccounts()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn primary" (click)="ui.openClientCreate()">
+      {{ ui.isPracticeFirm() ? 'Add Client' : 'Add Account' }}
+    </button>
+  </div>
+</header>
+
+<div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.accountStatusCounts() as counts">
+  <article class="panel compact">
+    <h3>Total</h3>
+    <p>{{ counts['TOTAL'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Active</h3>
+    <p>{{ counts['ACTIVE'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Prospect · On hold · Archived</h3>
+    <p class="muted">
+      {{ counts['PROSPECT'] || 0 }} · {{ counts['ON_HOLD'] || 0 }} · {{ counts['ARCHIVED'] || 0 }}
+    </p>
+  </article>
+</div>
+
 <section class="panel">
-      <div class="row between" style="align-items: flex-end; margin-bottom: 0.65rem">
-        <div>
-          <h2 style="margin-bottom: 0.25rem">{{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}</h2>
-          <p class="hint" style="margin: 0">
-            {{ ui.accounts.length }} loaded
-            <span *ngIf="ui.accountListQuery.trim()">· filtered {{ ui.filteredAccounts().length }}</span>
-            — click a row for contacts / 360
-          </p>
-        </div>
-        <button type="button" class="btn" (click)="ui.loadAccounts()" [disabled]="ui.busy">Refresh</button>
-      </div>
-      <div class="row wrap" style="margin-bottom: 0.65rem">
-        <label style="flex: 1; min-width: 14rem">
-          Search
-          <input
-            [(ngModel)]="ui.accountListQuery"
-            name="acctSearch"
-            placeholder="Name, PAN, GSTIN, phone…"
-            (ngModelChange)="ui.notifyUi()"
-          />
-        </label>
-        <ng-container *ngIf="ui.isPracticeFirm()">
-          <label>
-            Branch
-            <select [(ngModel)]="ui.clientBranchFilterId" name="acctBrFilt" (ngModelChange)="ui.loadAccounts()">
-              <option [ngValue]="null">All</option>
-              <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">{{ b['code'] }}</option>
-            </select>
-          </label>
-          <label class="row" style="align-items: center; gap: 0.35rem; min-width: auto">
-            <input type="checkbox" [(ngModel)]="ui.partnerMineOnly" name="acctMine" (ngModelChange)="ui.loadAccounts()" />
-            My partner clients
-          </label>
-        </ng-container>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Entity</th>
-              <th>Status</th>
-              <th>PAN</th>
-              <th>GSTIN</th>
-              <th>Phone</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              *ngFor="let a of ui.filteredAccounts(); trackBy: ui.trackById"
-              class="clickable"
-              [class.selected]="ui.selectedAccount?.id === a.id"
-              (click)="ui.selectAccount(a)"
-            >
-              <td>
-                <strong>{{ a.name }}</strong>
-                <div class="muted" *ngIf="a.tradeName">{{ a.tradeName }}</div>
-              </td>
-              <td class="muted">{{ a.entityType || '—' }}</td>
-              <td>{{ a.clientStatus || '—' }}</td>
-              <td class="muted">{{ a.pan || '—' }}</td>
-              <td class="muted">{{ a.gstin || '—' }}</td>
-              <td>{{ a.phone || '—' }}</td>
-            </tr>
-            <tr *ngIf="!ui.filteredAccounts().length">
-              <td colspan="6" class="muted">
-                <span *ngIf="ui.accounts.length">No match for “{{ ui.accountListQuery }}”.</span>
-                <span *ngIf="!ui.accounts.length">No clients yet — use Create below, then Refresh.</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+  <div class="row wrap" style="margin-bottom: 0.65rem">
+    <label style="flex: 1; min-width: 14rem">
+      Search
+      <input
+        [(ngModel)]="ui.accountListQuery"
+        name="acctSearch"
+        placeholder="Name, PAN, GSTIN, phone…"
+        (ngModelChange)="ui.notifyUi()"
+      />
+    </label>
+    <ng-container *ngIf="ui.isPracticeFirm()">
+      <label>
+        Branch
+        <select [(ngModel)]="ui.clientBranchFilterId" name="acctBrFilt" (ngModelChange)="ui.loadAccounts()">
+          <option [ngValue]="null">All</option>
+          <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">{{ b['code'] }}</option>
+        </select>
+      </label>
+      <label class="row" style="align-items: center; gap: 0.35rem; min-width: auto">
+        <input type="checkbox" [(ngModel)]="ui.partnerMineOnly" name="acctMine" (ngModelChange)="ui.loadAccounts()" />
+        My partner clients
+      </label>
+    </ng-container>
+  </div>
 
-    <div class="grid-2">
-      <section class="panel">
-        <h2>Contacts {{ ui.selectedAccount ? '· ' + ui.selectedAccount.name : '' }}</h2>
-        <div class="table-wrap" *ngIf="ui.selectedAccount; else pickAccount">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Title</th>
-                <th>Phone</th>
-                <th>Email</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let c of ui.contacts; trackBy: ui.trackById">
-                <td>{{ c.displayName }}</td>
-                <td class="muted">{{ c.title || '—' }}</td>
-                <td>{{ c.phone || '—' }}</td>
-                <td class="muted">{{ c.email || '—' }}</td>
-              </tr>
-              <tr *ngIf="!ui.contacts.length">
-                <td colspan="4" class="muted">No contacts on this account.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <ng-template #pickAccount>
-          <p class="hint">Select a client in the list above to view contacts and open 360.</p>
-        </ng-template>
-      </section>
-      <section class="panel">
-        <h2>Add contact</h2>
-        <p class="hint" *ngIf="!ui.selectedAccount">Select a client from the list above first.</p>
-        <form class="form" *ngIf="ui.selectedAccount as acct" (ngSubmit)="ui.createContact()">
-          <p class="hint">Under <strong>{{ acct.name }}</strong></p>
-          <label>Name * <input required [(ngModel)]="ui.contactForm.displayName" name="ctName" /></label>
-          <label>Title <input [(ngModel)]="ui.contactForm.title" name="ctTitle" placeholder="Purchase Manager" /></label>
-          <label>Phone <input [(ngModel)]="ui.contactForm.phone" name="ctPhone" /></label>
-          <label>Email <input type="email" [(ngModel)]="ui.contactForm.email" name="ctEmail" /></label>
-          <button type="submit" class="btn primary" [disabled]="ui.busy">Save contact</button>
-        </form>
-      </section>
-    </div>
+  <div class="lifecycle" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.accountStatusFilter === ''" (click)="setStatus('')">
+      Working <span>{{ (ui.accountStatusCounts()['TOTAL'] || 0) - (ui.accountStatusCounts()['ARCHIVED'] || 0) }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountStatusFilter === 'ACTIVE'" (click)="setStatus('ACTIVE')">
+      Active <span>{{ ui.accountStatusCounts()['ACTIVE'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountStatusFilter === 'PROSPECT'" (click)="setStatus('PROSPECT')">
+      Prospect <span>{{ ui.accountStatusCounts()['PROSPECT'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountStatusFilter === 'ON_HOLD'" (click)="setStatus('ON_HOLD')">
+      On hold <span>{{ ui.accountStatusCounts()['ON_HOLD'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountStatusFilter === 'ARCHIVED'" (click)="setStatus('ARCHIVED')">
+      Archived <span>{{ ui.accountStatusCounts()['ARCHIVED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountStatusFilter === 'ALL'" (click)="setStatus('ALL')">
+      All <span>{{ ui.accountStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
 
-    <section class="panel">
-      <h2>Create {{ ui.isPracticeFirm() ? 'client' : 'account' }}</h2>
-      <form class="form" (ngSubmit)="ui.createAccount()">
-        <label>Name * <input required [(ngModel)]="ui.accountForm.name" name="aName" placeholder="Acme Pvt Ltd" /></label>
-        <label>Trade name <input [(ngModel)]="ui.accountForm.tradeName" name="aTrade" /></label>
-        <div class="row wrap">
-          <label
-            >Entity type
-            <select [(ngModel)]="ui.accountForm.entityType" name="aEntity">
-              <option *ngFor="let t of ui.practiceEntityTypes" [ngValue]="t">{{ t }}</option>
-            </select>
-          </label>
-          <label
-            >Status
-            <select [(ngModel)]="ui.accountForm.clientStatus" name="aStatus">
-              <option *ngFor="let s of ui.practiceClientStatuses" [ngValue]="s">{{ s }}</option>
-            </select>
-          </label>
-        </div>
-        <div class="row wrap">
-          <label>PAN <input [(ngModel)]="ui.accountForm.pan" name="aPan" /></label>
-          <label>TAN <input [(ngModel)]="ui.accountForm.tan" name="aTan" /></label>
-        </div>
-        <div class="row wrap">
-          <label>CIN <input [(ngModel)]="ui.accountForm.cin" name="aCin" /></label>
-          <label>LLPIN <input [(ngModel)]="ui.accountForm.llpin" name="aLlpin" /></label>
-        </div>
-        <label>GSTIN <input [(ngModel)]="ui.accountForm.gstin" name="aGstin" /></label>
-        <div class="row wrap">
-          <label>Phone <input [(ngModel)]="ui.accountForm.phone" name="aPhone" /></label>
-          <label>Email <input type="email" [(ngModel)]="ui.accountForm.email" name="aEmail" /></label>
-        </div>
-        <div class="row wrap">
-          <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
-          <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
-        </div>
-        <div class="row wrap" *ngIf="ui.isPracticeFirm()">
-          <label
-            >Partner owner user id
-            <input [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner" placeholder="partner user id"
-          /></label>
-          <label
-            >Branch
-            <select [(ngModel)]="ui.accountForm.branchId" name="aBranch">
-              <option [ngValue]="null">—</option>
-              <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">
-                {{ b['code'] }} — {{ b['name'] }}
-              </option>
-            </select>
-          </label>
-        </div>
-        <button type="submit" class="btn primary" [disabled]="ui.busy">Save client</button>
-      </form>
-    </section>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Entity</th>
+          <th>Status</th>
+          <th>PAN</th>
+          <th>GSTIN</th>
+          <th>Phone</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          *ngFor="let a of ui.filteredAccounts(); trackBy: ui.trackById"
+          class="clickable"
+          (click)="ui.openClient(a)"
+        >
+          <td>
+            <strong>{{ a.name }}</strong>
+            <div class="muted" *ngIf="a.tradeName">{{ a.tradeName }}</div>
+          </td>
+          <td class="muted">{{ a.entityType || '—' }}</td>
+          <td>
+            <span class="badge" [class.warn]="a.clientStatus === 'ON_HOLD'" [class.ok]="a.clientStatus === 'ACTIVE'">
+              {{ a.clientStatus || '—' }}
+            </span>
+          </td>
+          <td class="muted">{{ a.pan || '—' }}</td>
+          <td class="muted">{{ a.gstin || '—' }}</td>
+          <td>{{ a.phone || '—' }}</td>
+          <td class="row wrap" (click)="$event.stopPropagation()">
+            <button type="button" class="btn ghost" (click)="ui.openClient(a)">Open</button>
+            <button type="button" class="btn ghost" (click)="ui.openClientEdit(a)">Edit</button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.filteredAccounts().length">
+          <td colspan="7" class="muted">
+            <span *ngIf="ui.accounts.length">No match for current filters.</span>
+            <span *ngIf="!ui.accounts.length">No clients yet — use Add Client.</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

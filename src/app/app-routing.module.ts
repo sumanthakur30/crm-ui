@@ -1,6 +1,8 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { AccountsDeskComponent } from './features/desks/accounts-desk.component';
+import { Client360DeskComponent } from './features/desks/client-360-desk.component';
+import { ClientFormDeskComponent } from './features/desks/client-form-desk.component';
 import { CampaignsDeskComponent } from './features/desks/campaigns-desk.component';
 import { CasesDeskComponent } from './features/desks/cases-desk.component';
 import { CatalogueDeskComponent } from './features/desks/catalogue-desk.component';
@@ -32,6 +34,9 @@ const routes: Routes = [
   { path: 'deals', component: DealsDeskComponent },
   { path: 'quotes', component: QuotesDeskComponent },
   { path: 'insights', component: InsightsDeskComponent },
+  { path: 'accounts/new', component: ClientFormDeskComponent },
+  { path: 'accounts/:accountId/edit', component: ClientFormDeskComponent },
+  { path: 'accounts/:accountId', component: Client360DeskComponent },
   { path: 'accounts', component: AccountsDeskComponent },
   { path: 'catalogue', component: CatalogueDeskComponent },
   { path: 'proposals', component: ProposalsDeskComponent },

@@ -625,8 +625,8 @@
   </section>
 </aside>
 
-<!-- Client 360 drawer (Accounts desk) -->
-<aside class="drawer" *ngIf="ui.module === 'accounts' && ui.selectedAccount as acct">
+<!-- Client 360 drawer — retired when dedicated /accounts/:id page is used -->
+<aside class="drawer" *ngIf="!ui.useClient360Page && ui.module === 'accounts' && ui.selectedAccount as acct">
   <div class="drawer-head">
     <div>
       <h2>{{ acct.name }}</h2>

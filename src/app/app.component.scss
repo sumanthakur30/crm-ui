@@ -678,6 +678,40 @@ tr.selected,
   color: #6a4b00;
 }
 
+.badge.ok {
+  background: #d7eadc;
+  color: #2f6b4f;
+}
+
+.form-section {
+  margin-bottom: 1.15rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #e4ebf1;
+}
+
+.form-section:last-of-type {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.form-section h3 {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: #1f4b6e;
+}
+
+.confirm-panel {
+  border-color: #e2c48a;
+  background: #fff9ef;
+}
+
+.confirm-panel h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
 .page-head {
   display: flex;
   justify-content: space-between;

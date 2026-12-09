@@ -180,6 +180,7 @@ export class AppComponent implements OnInit, OnDestroy {
   editingLead = false;
 
   accountForm = {
+    id: null as number | null,
     name: '',
     entityType: 'OTHER',
     clientStatus: 'PROSPECT',
@@ -196,6 +197,15 @@ export class AppComponent implements OnInit, OnDestroy {
     partnerOwnerUserId: '',
     branchId: null as number | null,
   };
+
+  /** Directory status chip: '' = working set (hides archived), ALL, or a clientStatus value. */
+  accountStatusFilter = '';
+  /** Soft-archive confirmation target on Client 360 / directory. */
+  archiveConfirmAccount: CrmAccount | null = null;
+  /** Dedicated Client 360 / form routes — suppress accounts side drawer. */
+  useClient360Page = true;
+  contactEditingId: number | null = null;
+  showContactEditor = false;
 
   readonly practiceEntityTypes = [
     'INDIVIDUAL',
@@ -1491,16 +1501,205 @@ export class AppComponent implements OnInit, OnDestroy {
 
   filteredAccounts(): CrmAccount[] {
     const q = (this.accountListQuery || '').trim().toLowerCase();
-    if (!q) {
-      return this.accounts;
-    }
+    const status = (this.accountStatusFilter || '').trim().toUpperCase();
     return this.accounts.filter((a) => {
+      const st = (a.clientStatus || 'PROSPECT').toUpperCase();
+      if (status === 'ALL') {
+        // keep
+      } else if (status === 'ARCHIVED') {
+        if (st !== 'INACTIVE' && st !== 'CLOSED') {
+          return false;
+        }
+      } else if (status) {
+        if (st !== status) {
+          return false;
+        }
+      } else if (st === 'INACTIVE' || st === 'CLOSED') {
+        // Default directory hides soft-archived clients
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
       const hay = [a.name, a.tradeName, a.pan, a.gstin, a.phone, a.email, a.entityType, a.clientStatus]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
       return hay.includes(q);
     });
+  }
+
+  accountStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.accounts.length,
+      ACTIVE: 0,
+      PROSPECT: 0,
+      ON_HOLD: 0,
+      ARCHIVED: 0,
+    };
+    for (const a of this.accounts) {
+      const st = (a.clientStatus || 'PROSPECT').toUpperCase();
+      if (st === 'INACTIVE' || st === 'CLOSED') {
+        counts['ARCHIVED']++;
+      } else if (counts[st] != null) {
+        counts[st]++;
+      }
+    }
+    return counts;
+  }
+
+  entityShowsCin(entityType?: string | null): boolean {
+    const t = (entityType || this.accountForm.entityType || '').toUpperCase();
+    return t === 'PVT_LTD' || t === 'PUBLIC_LTD' || t === 'SECTION_8';
+  }
+
+  entityShowsLlpin(entityType?: string | null): boolean {
+    return (entityType || this.accountForm.entityType || '').toUpperCase() === 'LLP';
+  }
+
+  openClientDirectory(): void {
+    this.archiveConfirmAccount = null;
+    void this.router.navigate(['/accounts']);
+  }
+
+  openClientCreate(): void {
+    this.resetAccountForm();
+    void this.router.navigate(['/accounts/new']);
+  }
+
+  openClient(account: CrmAccount): void {
+    this.selectAccount(account);
+    void this.router.navigate(['/accounts', account.id]);
+  }
+
+  openClientEdit(account: CrmAccount): void {
+    this.fillAccountForm(account);
+    void this.router.navigate(['/accounts', account.id, 'edit']);
+  }
+
+  resetAccountForm(): void {
+    this.accountForm = {
+      id: null,
+      name: '',
+      entityType: 'OTHER',
+      clientStatus: 'PROSPECT',
+      pan: '',
+      tan: '',
+      cin: '',
+      llpin: '',
+      tradeName: '',
+      gstin: '',
+      phone: '',
+      email: '',
+      stateCode: '',
+      pincode: '',
+      partnerOwnerUserId: '',
+      branchId: null,
+    };
+  }
+
+  fillAccountForm(account: CrmAccount): void {
+    this.accountForm = {
+      id: account.id,
+      name: account.name || '',
+      entityType: account.entityType || 'OTHER',
+      clientStatus: account.clientStatus || 'PROSPECT',
+      pan: account.pan || '',
+      tan: account.tan || '',
+      cin: account.cin || '',
+      llpin: account.llpin || '',
+      tradeName: account.tradeName || '',
+      gstin: account.gstin || '',
+      phone: account.phone || '',
+      email: account.email || '',
+      stateCode: account.stateCode || '',
+      pincode: account.pincode || '',
+      partnerOwnerUserId: account.partnerOwnerUserId || '',
+      branchId: account.branchId ?? null,
+    };
+  }
+
+  loadAccountById(id: number, thenNavigateEdit = false): void {
+    this.api.getAccount(id).subscribe({
+      next: (account) => {
+        this.selectAccount(account);
+        if (thenNavigateEdit) {
+          this.fillAccountForm(account);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.setError(err, 'Failed to load client');
+        this.openClientDirectory();
+      },
+    });
+  }
+
+  requestArchiveAccount(account: CrmAccount): void {
+    this.archiveConfirmAccount = account;
+    this.uiChange.notify();
+  }
+
+  cancelArchiveAccount(): void {
+    this.archiveConfirmAccount = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchiveAccount(): void {
+    const account = this.archiveConfirmAccount;
+    if (!account) {
+      return;
+    }
+    this.busy = true;
+    this.api
+      .upsertAccount({
+        id: account.id,
+        name: account.name,
+        clientStatus: 'INACTIVE',
+      })
+      .subscribe({
+        next: (saved) => {
+          this.busy = false;
+          this.message = `${saved.name} archived (INACTIVE)`;
+          this.error = '';
+          this.archiveConfirmAccount = null;
+          this.loadAccounts();
+          if (this.selectedAccount?.id === saved.id) {
+            this.selectedAccount = saved;
+          }
+          this.uiChange.notify();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Archive failed');
+        },
+      });
+  }
+
+  startCreateContact(): void {
+    this.contactEditingId = null;
+    this.contactForm = { displayName: '', email: '', phone: '', title: '' };
+    this.showContactEditor = true;
+    this.uiChange.notify();
+  }
+
+  startEditContact(contact: { id: number; displayName?: string; email?: string | null; phone?: string | null; title?: string | null }): void {
+    this.contactEditingId = contact.id;
+    this.contactForm = {
+      displayName: contact.displayName || '',
+      email: contact.email || '',
+      phone: contact.phone || '',
+      title: contact.title || '',
+    };
+    this.showContactEditor = true;
+    this.uiChange.notify();
+  }
+
+  cancelContactEditor(): void {
+    this.showContactEditor = false;
+    this.contactEditingId = null;
+    this.contactForm = { displayName: '', email: '', phone: '', title: '' };
+    this.uiChange.notify();
   }
 
   notifyUi(): void {
@@ -4028,54 +4227,41 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
     this.busy = true;
-    this.api
-      .upsertAccount({
-        name: this.accountForm.name.trim(),
-        entityType: this.accountForm.entityType || 'OTHER',
-        clientStatus: this.accountForm.clientStatus || 'PROSPECT',
-        pan: this.accountForm.pan || null,
-        tan: this.accountForm.tan || null,
-        cin: this.accountForm.cin || null,
-        llpin: this.accountForm.llpin || null,
-        tradeName: this.accountForm.tradeName || null,
-        gstin: this.accountForm.gstin || null,
-        phone: this.accountForm.phone || null,
-        email: this.accountForm.email || null,
-        stateCode: this.accountForm.stateCode || null,
-        pincode: this.accountForm.pincode || null,
-        partnerOwnerUserId: this.accountForm.partnerOwnerUserId || null,
-        branchId: this.accountForm.branchId,
-      })
-      .subscribe({
-        next: (account) => {
-          this.busy = false;
-          this.message = `Account ${account.name} saved`;
-          this.error = '';
-          this.accountForm = {
-            name: '',
-            entityType: 'OTHER',
-            clientStatus: 'PROSPECT',
-            pan: '',
-            tan: '',
-            cin: '',
-            llpin: '',
-            tradeName: '',
-            gstin: '',
-            phone: '',
-            email: '',
-            stateCode: '',
-            pincode: '',
-            partnerOwnerUserId: '',
-            branchId: null,
-          };
-          this.loadAccounts();
-          this.selectAccount(account);
-        },
-        error: (err) => {
-          this.busy = false;
-          this.setError(err, 'Save account failed');
-        },
-      });
+    const payload: Partial<CrmAccount> & { name: string } = {
+      name: this.accountForm.name.trim(),
+      entityType: this.accountForm.entityType || 'OTHER',
+      clientStatus: this.accountForm.clientStatus || 'PROSPECT',
+      pan: this.accountForm.pan || null,
+      tan: this.accountForm.tan || null,
+      cin: this.entityShowsCin() ? this.accountForm.cin || null : null,
+      llpin: this.entityShowsLlpin() ? this.accountForm.llpin || null : null,
+      tradeName: this.accountForm.tradeName || null,
+      gstin: this.accountForm.gstin || null,
+      phone: this.accountForm.phone || null,
+      email: this.accountForm.email || null,
+      stateCode: this.accountForm.stateCode || null,
+      pincode: this.accountForm.pincode || null,
+      partnerOwnerUserId: this.accountForm.partnerOwnerUserId || null,
+      branchId: this.accountForm.branchId,
+    };
+    if (this.accountForm.id != null) {
+      payload.id = this.accountForm.id;
+    }
+    this.api.upsertAccount(payload).subscribe({
+      next: (account) => {
+        this.busy = false;
+        this.message = `Client ${account.name} saved`;
+        this.error = '';
+        this.resetAccountForm();
+        this.loadAccounts();
+        this.selectAccount(account);
+        void this.router.navigate(['/accounts', account.id]);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save client failed');
+      },
+    });
   }
 
   createContact(): void {
@@ -4088,27 +4274,31 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
     this.busy = true;
-    this.api
-      .upsertContact({
-        accountId: this.selectedAccount.id,
-        displayName: this.contactForm.displayName.trim(),
-        email: this.contactForm.email || null,
-        phone: this.contactForm.phone || null,
-        title: this.contactForm.title || null,
-      })
-      .subscribe({
-        next: () => {
-          this.busy = false;
-          this.message = 'Contact saved';
-          this.error = '';
-          this.contactForm = { displayName: '', email: '', phone: '', title: '' };
-          this.loadContactsForAccount(this.selectedAccount!.id);
-        },
-        error: (err) => {
-          this.busy = false;
-          this.setError(err, 'Save contact failed');
-        },
-      });
+    const body: Partial<{ id: number; accountId: number; displayName: string; email: string | null; phone: string | null; title: string | null }> & {
+      displayName: string;
+    } = {
+      accountId: this.selectedAccount.id,
+      displayName: this.contactForm.displayName.trim(),
+      email: this.contactForm.email || null,
+      phone: this.contactForm.phone || null,
+      title: this.contactForm.title || null,
+    };
+    if (this.contactEditingId != null) {
+      body.id = this.contactEditingId;
+    }
+    this.api.upsertContact(body).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = this.contactEditingId != null ? 'Contact updated' : 'Contact saved';
+        this.error = '';
+        this.cancelContactEditor();
+        this.loadContactsForAccount(this.selectedAccount!.id);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save contact failed');
+      },
+    });
   }
 
   createOpportunity(fromLead?: Lead): void {
