@@ -925,6 +925,162 @@ export class CrmApiService {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/reminders/process-due`, {});
   }
 
+  listPracticeDocumentCategories(activeOnly?: boolean): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (activeOnly != null) {
+      params = params.set('activeOnly', String(activeOnly));
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/document-categories`, {
+      params,
+    });
+  }
+
+  seedPracticeDocumentCategories(): Observable<Record<string, unknown>[]> {
+    return this.http.post<Record<string, unknown>[]>(
+      `${this.base}/practice/document-categories/seed`,
+      {}
+    );
+  }
+
+  listPracticeDocumentFolders(
+    accountId: number,
+    fiscalYear?: string
+  ): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams().set('accountId', String(accountId));
+    if (fiscalYear) {
+      params = params.set('fiscalYear', fiscalYear);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/document-folders`, {
+      params,
+    });
+  }
+
+  createPracticeDocumentFolder(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/document-folders`, body);
+  }
+
+  ensurePracticeFyFolders(
+    accountId: number,
+    fiscalYear?: string
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/document-folders/ensure-fy`, {
+      accountId,
+      fiscalYear,
+    });
+  }
+
+  listPracticeDocuments(opts?: {
+    accountId?: number;
+    folderId?: number;
+    documentRequestId?: number;
+  }): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (opts?.accountId != null) {
+      params = params.set('accountId', String(opts.accountId));
+    }
+    if (opts?.folderId != null) {
+      params = params.set('folderId', String(opts.folderId));
+    }
+    if (opts?.documentRequestId != null) {
+      params = params.set('documentRequestId', String(opts.documentRequestId));
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/documents`, { params });
+  }
+
+  uploadPracticeDocumentJson(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/documents`, body);
+  }
+
+  listPracticeDocumentVersions(id: number): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(
+      `${this.base}/practice/documents/${id}/versions`
+    );
+  }
+
+  practiceDocumentDownloadUrl(id: number, version?: number): string {
+    const q = version != null ? `?version=${version}` : '';
+    return `${this.base}/practice/documents/${id}/download${q}`;
+  }
+
+  practiceDocumentPreviewUrl(id: number, version?: number): string {
+    const q = version != null ? `?version=${version}` : '';
+    return `${this.base}/practice/documents/${id}/preview${q}`;
+  }
+
+  listPracticeDocumentRequests(
+    accountId?: number,
+    status?: string
+  ): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (accountId != null) {
+      params = params.set('accountId', String(accountId));
+    }
+    if (status) {
+      params = params.set('status', status);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/document-requests`, {
+      params,
+    });
+  }
+
+  createPracticeDocumentRequest(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/document-requests`, body);
+  }
+
+  transitionPracticeDocumentRequest(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/document-requests/${id}/transition`,
+      body
+    );
+  }
+
+  listPracticeCommunications(accountId: number): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/communications`, {
+      params: new HttpParams().set('accountId', String(accountId)),
+    });
+  }
+
+  createPracticeCommunication(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/communications`, body);
+  }
+
+  listPracticeNotifications(
+    status?: string,
+    recipientUserId?: string
+  ): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (status) {
+      params = params.set('status', status);
+    }
+    if (recipientUserId) {
+      params = params.set('recipientUserId', recipientUserId);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/notifications`, {
+      params,
+    });
+  }
+
+  practiceNotificationSummary(): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/notifications/summary`);
+  }
+
+  markPracticeNotificationRead(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/notifications/${id}/read`,
+      {}
+    );
+  }
+
+  dismissPracticeNotification(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/notifications/${id}/dismiss`,
+      {}
+    );
+  }
+
   accountTimeline(id: number): Observable<TimelineItem[]> {
     return this.http.get<TimelineItem[]>(`${this.base}/accounts/${id}/timeline`);
   }

@@ -70,6 +70,15 @@
         Compliance
       </a>
       <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/documents"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'documents'"
+      >
+        Docs
+      </a>
+      <a
         *ngIf="ui.can('campaigns')"
         routerLink="/campaigns"
         routerLinkActive="primary"

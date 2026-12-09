@@ -17,6 +17,7 @@ import { ProposalsDeskComponent } from './features/desks/proposals-desk.componen
 import { QuotesDeskComponent } from './features/desks/quotes-desk.component';
 import { RenewalsDeskComponent } from './features/desks/renewals-desk.component';
 import { WorkDeskComponent } from './features/desks/work-desk.component';
+import { DocumentsDeskComponent } from './features/desks/documents-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
 const routes: Routes = [
@@ -32,6 +33,7 @@ const routes: Routes = [
   { path: 'proposals', component: ProposalsDeskComponent },
   { path: 'work', component: WorkDeskComponent },
   { path: 'compliance', component: ComplianceDeskComponent },
+  { path: 'documents', component: DocumentsDeskComponent },
   { path: 'campaigns', component: CampaignsDeskComponent },
   { path: 'cases', component: CasesDeskComponent },
   { path: 'policies', component: PoliciesDeskComponent },

@@ -26,6 +26,7 @@ import { CatalogueDeskComponent } from './features/desks/catalogue-desk.componen
 import { ComplianceDeskComponent } from './features/desks/compliance-desk.component';
 import { ProposalsDeskComponent } from './features/desks/proposals-desk.component';
 import { WorkDeskComponent } from './features/desks/work-desk.component';
+import { DocumentsDeskComponent } from './features/desks/documents-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
@@ -45,6 +46,7 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     ProposalsDeskComponent,
     WorkDeskComponent,
     ComplianceDeskComponent,
+    DocumentsDeskComponent,
     CampaignsDeskComponent,
     CasesDeskComponent,
     PoliciesDeskComponent,
