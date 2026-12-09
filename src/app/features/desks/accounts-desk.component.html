@@ -92,27 +92,29 @@
         </tr>
       </thead>
       <tbody>
-        <tr
-          *ngFor="let a of ui.filteredAccounts(); trackBy: ui.trackById"
-          class="clickable"
-          (click)="ui.openClient(a)"
-        >
-          <td>
+        <tr *ngFor="let a of ui.filteredAccounts(); trackBy: ui.trackById" class="clickable">
+          <td [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">
             <strong>{{ a.name }}</strong>
             <div class="muted" *ngIf="a.tradeName">{{ a.tradeName }}</div>
           </td>
-          <td class="muted">{{ a.entityType || '—' }}</td>
-          <td>
+          <td class="muted" [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">
+            {{ a.entityType || '—' }}
+          </td>
+          <td [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">
             <span class="badge" [class.warn]="a.clientStatus === 'ON_HOLD'" [class.ok]="a.clientStatus === 'ACTIVE'">
               {{ a.clientStatus || '—' }}
             </span>
           </td>
-          <td class="muted">{{ a.pan || '—' }}</td>
-          <td class="muted">{{ a.gstin || '—' }}</td>
-          <td>{{ a.phone || '—' }}</td>
-          <td class="row wrap" (click)="$event.stopPropagation()">
-            <button type="button" class="btn ghost" (click)="ui.openClient(a)">Open</button>
-            <button type="button" class="btn ghost" (click)="ui.openClientEdit(a)">Edit</button>
+          <td class="muted" [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">
+            {{ a.pan || '—' }}
+          </td>
+          <td class="muted" [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">
+            {{ a.gstin || '—' }}
+          </td>
+          <td [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">{{ a.phone || '—' }}</td>
+          <td class="row wrap">
+            <a class="btn ghost" [routerLink]="['/accounts', a.id]" (click)="ui.selectAccount(a)">Open</a>
+            <a class="btn ghost" [routerLink]="['/accounts', a.id, 'edit']" (click)="ui.fillAccountForm(a)">Edit</a>
           </td>
         </tr>
         <tr *ngIf="!ui.filteredAccounts().length">

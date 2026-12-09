@@ -13,7 +13,12 @@ export class AuthTokenInterceptor implements HttpInterceptor {
   constructor(private readonly auth: AuthSessionService) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    if (!req.url.includes('/api/') || req.url.includes('/api/v1/crm/public/') || req.url.includes('/api/v1/auth/login')) {
+    if (
+      !req.url.includes('/api/') ||
+      req.url.includes('/api/v1/crm/public/') ||
+      req.url.includes('/api/v1/auth/login') ||
+      req.url.includes('/api/v1/auth/register')
+    ) {
       return next.handle(req);
     }
     const token = this.auth.getAccessToken();
@@ -29,6 +34,10 @@ export class AuthTokenInterceptor implements HttpInterceptor {
     if (user) {
       headers['X-Auth-User'] = user;
       headers['X-User-Id'] = user;
+    }
+    const shop = this.auth.getShopId();
+    if (shop && !req.headers.has('X-Shop-Id')) {
+      headers['X-Shop-Id'] = shop;
     }
     return next.handle(req.clone({ setHeaders: headers }));
   }

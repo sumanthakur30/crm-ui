@@ -936,7 +936,13 @@ export class AppComponent implements OnInit, OnDestroy {
       this.error = this.upgradeHint(m);
       return;
     }
-    void this.router.navigate(['/', m]);
+    // Do not strip /accounts/:id (Client 360) or /edit when already under accounts.
+    const url = this.router.url.split('?')[0];
+    const stayOnAccountsChild =
+      m === 'accounts' && (url === '/accounts' || url.startsWith('/accounts/'));
+    if (!stayOnAccountsChild) {
+      void this.router.navigate(['/', m]);
+    }
     this.applyModule(m, true);
   }
 
@@ -1568,13 +1574,20 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openClient(account: CrmAccount): void {
+    if (!account?.id) {
+      return;
+    }
+    // Keep JWT/tenant in the SPA — never full-page navigate to /api/...
     this.selectAccount(account);
-    void this.router.navigate(['/accounts', account.id]);
+    void this.router.navigateByUrl(`/accounts/${account.id}`);
   }
 
   openClientEdit(account: CrmAccount): void {
+    if (!account?.id) {
+      return;
+    }
     this.fillAccountForm(account);
-    void this.router.navigate(['/accounts', account.id, 'edit']);
+    void this.router.navigateByUrl(`/accounts/${account.id}/edit`);
   }
 
   resetAccountForm(): void {
@@ -1620,6 +1633,17 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadAccountById(id: number, thenNavigateEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open Client 360';
+      this.uiChange.notify();
+      return;
+    }
+    const shop = this.auth.getShopId();
+    if (shop) {
+      this.tenant.setTenantId(shop);
+      this.tenant.setShopId(shop);
+    }
     this.api.getAccount(id).subscribe({
       next: (account) => {
         this.selectAccount(account);
@@ -1630,7 +1654,8 @@ export class AppComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.setError(err, 'Failed to load client');
-        this.openClientDirectory();
+        // Stay on 360 shell for in-app login; do not bounce in a way that triggers a document 401.
+        this.uiChange.notify();
       },
     });
   }
