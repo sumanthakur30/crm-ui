@@ -10,176 +10,243 @@
     </div>
   </div>
 
-  <nav class="module-tabs nav-groups" *ngIf="ui.isClientPortalUser(); else staffNav">
+  <nav class="module-tabs nav-portal" *ngIf="ui.isClientPortalUser(); else staffNav">
     <a routerLink="/portal" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'portal'">
       My portal
     </a>
   </nav>
 
   <ng-template #staffNav>
-    <nav class="module-tabs nav-groups">
-      <div class="nav-group">
-        <span class="nav-label">Workspace</span>
-        <a routerLink="/home" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'home'">Dashboard</a>
-        <a routerLink="/leads" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'leads'">Leads</a>
-        <a routerLink="/deals" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'deals'">Deals</a>
-        <a
-          *ngIf="ui.can('quotes')"
-          routerLink="/quotes"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'quotes'"
+    <div class="staff-nav">
+      <div class="primary-tabs" role="tablist" aria-label="Primary modules">
+        <button
+          type="button"
+          role="tab"
+          class="primary-tab"
+          [class.active]="isPrimaryTab('workspace')"
+          [attr.aria-selected]="isPrimaryTab('workspace')"
+          (click)="selectPrimaryTab('workspace')"
         >
-          Quotes
-        </a>
-        <a
-          *ngIf="ui.can('insights')"
-          routerLink="/insights"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'insights'"
+          Workspace
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="primary-tab"
+          [class.active]="isPrimaryTab('practice')"
+          [attr.aria-selected]="isPrimaryTab('practice')"
+          (click)="selectPrimaryTab('practice')"
         >
-          Insights
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <span class="nav-label">Clients</span>
-        <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">{{
-          ui.isPracticeFirm() ? 'Clients' : 'Accounts'
-        }}</a>
-        <a
-          *ngIf="ui.can('cases')"
-          routerLink="/cases"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'cases'"
+          Practice
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="primary-tab"
+          [class.active]="isPrimaryTab('growth')"
+          [attr.aria-selected]="isPrimaryTab('growth')"
+          (click)="selectPrimaryTab('growth')"
         >
-          Cases
-        </a>
-      </div>
-
-      <div class="nav-group" *ngIf="ui.isPracticeFirm()">
-        <span class="nav-label">Practice</span>
-        <a routerLink="/catalogue" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'catalogue'">
-          Catalogue
-        </a>
-        <a routerLink="/proposals" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'proposals'">
-          Proposals
-        </a>
-        <a routerLink="/work" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'work'">Work</a>
-        <a
-          routerLink="/compliance"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'compliance'"
-        >
-          Compliance
-        </a>
-        <a routerLink="/documents" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'documents'">
-          Docs
-        </a>
-        <a routerLink="/portal" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'portal'">
-          Portal
-        </a>
-      </div>
-
-      <div class="nav-group" *ngIf="ui.isPracticeFirm() || ui.can('ops')">
-        <span class="nav-label">Finance</span>
-        <a
-          *ngIf="ui.isPracticeFirm()"
-          routerLink="/finance"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'finance'"
-        >
-          Invoices
-        </a>
-        <a
-          *ngIf="ui.isPracticeFirm()"
-          routerLink="/mis"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'mis'"
-        >
-          MIS
-        </a>
-        <a
-          *ngIf="ui.can('ops')"
-          routerLink="/ops"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'ops'"
-        >
-          Ops
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <span class="nav-label">Growth</span>
-        <a
-          *ngIf="ui.can('campaigns')"
-          routerLink="/campaigns"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'campaigns'"
-        >
-          Campaigns
-        </a>
-        <a
-          *ngIf="ui.can('policies')"
-          routerLink="/policies"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'policies'"
-        >
-          Policies
-        </a>
-        <a
-          *ngIf="ui.can('renewals')"
-          routerLink="/renewals"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'renewals'"
-        >
-          Renewals
-        </a>
-        <a
-          *ngIf="ui.can('commission')"
-          routerLink="/commission"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'commission'"
-        >
-          Commission
-        </a>
-        <a
-          *ngIf="ui.can('ai')"
-          routerLink="/enterprise"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'enterprise'"
-        >
-          AI / Enterprise
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <span class="nav-label">Admin</span>
-        <a
-          *ngIf="ui.isPracticeFirm()"
-          routerLink="/advanced"
-          routerLinkActive="primary"
-          class="btn"
-          [class.primary]="ui.module === 'advanced'"
-        >
-          Firm settings
-        </a>
-        <button type="button" class="btn ghost" (click)="ui.toggleDeveloperTools()">
-          {{ ui.showDeveloperTools ? 'Dev on' : 'Developer' }}
+          Growth
         </button>
       </div>
-    </nav>
+
+      <nav class="module-tabs staff-nav-modules" aria-label="Module links">
+        <div class="nav-group nav-group-primary" *ngIf="isPrimaryTab('workspace')" role="tabpanel">
+          <a routerLink="/home" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'home'">
+            Dashboard
+          </a>
+          <a routerLink="/leads" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'leads'">
+            Leads
+          </a>
+          <a routerLink="/deals" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'deals'">
+            Deals
+          </a>
+          <a
+            *ngIf="ui.can('quotes')"
+            routerLink="/quotes"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'quotes'"
+          >
+            Quotes
+          </a>
+          <a
+            *ngIf="ui.can('insights')"
+            routerLink="/insights"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'insights'"
+          >
+            Insights
+          </a>
+        </div>
+
+        <div class="nav-group nav-group-primary" *ngIf="isPrimaryTab('practice')" role="tabpanel">
+          <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">
+            {{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}
+          </a>
+          <a
+            *ngIf="ui.can('cases')"
+            routerLink="/cases"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'cases'"
+          >
+            Cases
+          </a>
+          <ng-container *ngIf="ui.isPracticeFirm()">
+            <a
+              routerLink="/catalogue"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'catalogue'"
+            >
+              Catalogue
+            </a>
+            <a
+              routerLink="/proposals"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'proposals'"
+            >
+              Proposals
+            </a>
+            <a routerLink="/work" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'work'">
+              Work
+            </a>
+            <a
+              routerLink="/compliance"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'compliance'"
+            >
+              Compliance
+            </a>
+            <a
+              routerLink="/documents"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'documents'"
+            >
+              Docs
+            </a>
+            <a routerLink="/portal" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'portal'">
+              Portal
+            </a>
+          </ng-container>
+        </div>
+
+        <div class="nav-group nav-group-primary" *ngIf="isPrimaryTab('growth')" role="tabpanel">
+          <a
+            *ngIf="ui.can('campaigns')"
+            routerLink="/campaigns"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'campaigns'"
+          >
+            Campaigns
+          </a>
+          <a
+            *ngIf="ui.can('policies')"
+            routerLink="/policies"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'policies'"
+          >
+            Policies
+          </a>
+          <a
+            *ngIf="ui.can('renewals')"
+            routerLink="/renewals"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'renewals'"
+          >
+            Renewals
+          </a>
+          <a
+            *ngIf="ui.can('commission')"
+            routerLink="/commission"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'commission'"
+          >
+            Commission
+          </a>
+          <a
+            *ngIf="ui.can('ai')"
+            routerLink="/enterprise"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'enterprise'"
+          >
+            AI / Enterprise
+          </a>
+          <span
+            class="muted nav-empty"
+            *ngIf="
+              !ui.can('campaigns') &&
+              !ui.can('policies') &&
+              !ui.can('renewals') &&
+              !ui.can('commission') &&
+              !ui.can('ai')
+            "
+          >
+            No growth modules on this plan
+          </span>
+        </div>
+
+        <div class="nav-secondary" *ngIf="ui.isPracticeFirm() || ui.can('ops')">
+          <div class="nav-group nav-group-secondary">
+            <span class="nav-label">Finance</span>
+            <a
+              *ngIf="ui.isPracticeFirm()"
+              routerLink="/finance"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'finance'"
+            >
+              Invoices
+            </a>
+            <a
+              *ngIf="ui.isPracticeFirm()"
+              routerLink="/mis"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'mis'"
+            >
+              MIS
+            </a>
+            <a
+              *ngIf="ui.can('ops')"
+              routerLink="/ops"
+              routerLinkActive="primary"
+              class="btn"
+              [class.primary]="ui.module === 'ops'"
+            >
+              Ops
+            </a>
+          </div>
+        </div>
+
+        <div class="nav-group nav-group-secondary">
+          <span class="nav-label">Admin</span>
+          <a
+            *ngIf="ui.isPracticeFirm()"
+            routerLink="/advanced"
+            routerLinkActive="primary"
+            class="btn"
+            [class.primary]="ui.module === 'advanced'"
+          >
+            Firm settings
+          </a>
+          <button type="button" class="btn ghost" (click)="ui.toggleDeveloperTools()">
+            {{ ui.showDeveloperTools ? 'Dev on' : 'Developer' }}
+          </button>
+        </div>
+      </nav>
+    </div>
   </ng-template>
 
   <p class="hint" *ngIf="ui.workspace as ws">
