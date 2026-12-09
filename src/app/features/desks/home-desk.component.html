@@ -20,8 +20,8 @@
       <div class="grid-3">
         <article class="panel compact">
           <h3>Business <span class="badge" *ngIf="ui.practiceSectionLive('business')">live</span></h3>
-          <p>Team {{ ui.practiceSectionCount('business', 'teamActive') }} · Categories {{ ui.practiceSectionCount('business', 'serviceCategories') }}</p>
-          <p class="muted">Open leads {{ ui.practiceSectionCount('business', 'openLeads') }} · Engagements {{ ui.practiceSectionCount('business', 'openEngagements') }}</p>
+          <p>Team {{ ui.practiceSectionCount('business', 'teamActive') }} · Categories {{ ui.practiceSectionCount('business', 'serviceCategories') }} · Services {{ ui.practiceSectionCount('business', 'catalogueServices') }}</p>
+          <p class="muted">Open leads {{ ui.practiceSectionCount('business', 'openLeads') }} · Engagements {{ ui.practiceSectionCount('business', 'openEngagements') }} · Subs {{ ui.practiceSectionCount('business', 'activeSubscriptions') }} · Proposals {{ ui.practiceSectionCount('business', 'openProposals') }}</p>
         </article>
         <article class="panel compact">
           <h3>Client <span class="badge" *ngIf="ui.practiceSectionLive('client')">live</span></h3>
@@ -43,8 +43,18 @@
         </article>
       </div>
       <p class="hint" *ngIf="ui.practiceCategories.length">
-        Service categories: <span *ngFor="let c of ui.practiceCategories; let last = last">{{ c['code'] }}{{ last ? '' : ', ' }}</span>
+        Service categories:
+        <span *ngFor="let c of ui.practiceCategories; let last = last"
+          >{{ c['letter'] ? c['letter'] + ':' : '' }}{{ c['code'] }}{{ last ? '' : ', ' }}</span
+        >
       </p>
+      <div class="row wrap" *ngIf="ui.isPracticeFirm()">
+        <button type="button" class="btn" (click)="ui.setModule('catalogue')">Catalogue</button>
+        <button type="button" class="btn" (click)="ui.setModule('proposals')">Proposals</button>
+        <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
+          Seed catalogue
+        </button>
+      </div>
     </section>
     <section class="panel">
       <div class="row between wrap">

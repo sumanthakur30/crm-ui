@@ -22,6 +22,8 @@ import { CommissionDeskComponent } from './features/desks/commission-desk.compon
 import { OpsDeskComponent } from './features/desks/ops-desk.component';
 import { PoliciesDeskComponent } from './features/desks/policies-desk.component';
 import { RenewalsDeskComponent } from './features/desks/renewals-desk.component';
+import { CatalogueDeskComponent } from './features/desks/catalogue-desk.component';
+import { ProposalsDeskComponent } from './features/desks/proposals-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
@@ -37,6 +39,8 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     QuotesDeskComponent,
     InsightsDeskComponent,
     AccountsDeskComponent,
+    CatalogueDeskComponent,
+    ProposalsDeskComponent,
     CampaignsDeskComponent,
     CasesDeskComponent,
     PoliciesDeskComponent,

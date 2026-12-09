@@ -34,6 +34,24 @@
         ui.isPracticeFirm() ? 'Clients' : 'Accounts'
       }}</a>
       <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/catalogue"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'catalogue'"
+      >
+        Catalogue
+      </a>
+      <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/proposals"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'proposals'"
+      >
+        Proposals
+      </a>
+      <a
         *ngIf="ui.can('campaigns')"
         routerLink="/campaigns"
         routerLinkActive="primary"
