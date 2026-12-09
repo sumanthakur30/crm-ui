@@ -1,217 +1,271 @@
-<div class="row wrap" style="margin-bottom: 0.75rem">
-      <button type="button" class="btn" (click)="ui.loadMyDay(); ui.loadPracticeDashboard()">Refresh</button>
-      <button type="button" class="btn" (click)="ui.processSla()">Process SLA aging</button>
-      <button
-        type="button"
-        class="btn"
-        *ngIf="ui.isPracticeFirm()"
-        [disabled]="ui.busy"
-        (click)="ui.seedPracticeCategories()"
-      >
-        Seed service categories
-      </button>
-      <span class="muted" *ngIf="ui.myDay as d">{{ d['timezone'] }} · as of {{ $any(d['asOf']) | date: 'short' }}</span>
+<div class="page-head row between wrap" style="margin-bottom: 0.75rem">
+  <div>
+    <h1 style="margin: 0; font-size: 1.35rem">{{ ui.isPracticeFirm() ? 'Practice dashboard' : 'My Day' }}</h1>
+    <p class="muted" style="margin: 0.25rem 0 0">
+      Live firm health, work, compliance, and collections
+      <span *ngIf="ui.myDay as d"> · {{ d['timezone'] }} · {{ $any(d['asOf']) | date: 'short' }}</span>
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="refreshHome()">
+      Refresh
+    </button>
+    <button
+      type="button"
+      class="btn ghost"
+      *ngIf="ui.showDeveloperTools"
+      (click)="ui.processSla()"
+    >
+      Process SLA
+    </button>
+    <button
+      type="button"
+      class="btn ghost"
+      *ngIf="ui.showDeveloperTools && ui.isPracticeFirm()"
+      [disabled]="ui.busy"
+      (click)="ui.seedPracticeCategories()"
+    >
+      Seed categories
+    </button>
+  </div>
+</div>
+
+<section class="panel" *ngIf="ui.practiceDashboard as dash" style="margin-bottom: 0.75rem">
+  <div class="row between wrap">
+    <h2 style="margin: 0">Firm health</h2>
+    <span class="muted">{{ dash.asOf | date: 'short' }} · {{ dash.templateCode || '—' }}</span>
+  </div>
+  <div class="kpi-strip">
+    <article class="kpi-card">
+      <p class="kpi-label">Clients</p>
+      <p class="kpi-value">{{ ui.practiceSectionCount('client', 'active') }}</p>
+      <p class="kpi-sub">{{ ui.practiceSectionCount('client', 'total') }} total · {{ ui.practiceSectionCount('client', 'prospect') }} prospect</p>
+    </article>
+    <article class="kpi-card">
+      <p class="kpi-label">Open work</p>
+      <p class="kpi-value">{{ ui.practiceSectionCount('work', 'openTasks') }}</p>
+      <p class="kpi-sub">{{ ui.practiceSectionCount('work', 'overdueTasks') }} overdue · {{ ui.practiceSectionCount('work', 'openAssignments') }} assignments</p>
+    </article>
+    <article class="kpi-card">
+      <p class="kpi-label">Compliance</p>
+      <p class="kpi-value">{{ ui.practiceSectionCount('compliance', 'dueThisWeek') }}</p>
+      <p class="kpi-sub">due this week · {{ ui.practiceSectionCount('compliance', 'overdue') }} overdue</p>
+    </article>
+    <article class="kpi-card">
+      <p class="kpi-label">Outstanding</p>
+      <p class="kpi-value">₹{{ $any(dash.financial)?.['outstandingTotal'] || 0 }}</p>
+      <p class="kpi-sub">{{ ui.practiceSectionCount('financial', 'invoicesDue') }} invoices · MTD ₹{{ $any(dash.financial)?.['collectionsMtd'] || 0 }}</p>
+    </article>
+  </div>
+
+  <section class="panel compact" *ngIf="ui.isPracticeFirm() && ui.practicePartnerBriefing as brief" style="margin-top: 0.35rem">
+    <div class="row between wrap">
+      <h3 style="margin: 0">Partner briefing</h3>
+      <button type="button" class="btn" (click)="ui.loadPracticePartnerBriefing()">Refresh</button>
     </div>
-    <section class="panel" *ngIf="ui.practiceDashboard as dash" style="margin-bottom: 0.75rem">
-      <div class="row between wrap">
-        <h2>Firm health</h2>
-        <span class="muted">{{ dash.asOf | date: 'short' }} · {{ dash.templateCode || '—' }}</span>
-      </div>
-      <div class="grid-3">
-        <article class="panel compact">
-          <h3>Business <span class="badge" *ngIf="ui.practiceSectionLive('business')">live</span></h3>
-          <p>Team {{ ui.practiceSectionCount('business', 'teamActive') }} · Categories {{ ui.practiceSectionCount('business', 'serviceCategories') }} · Services {{ ui.practiceSectionCount('business', 'catalogueServices') }}</p>
-          <p class="muted">Open leads {{ ui.practiceSectionCount('business', 'openLeads') }} · Engagements {{ ui.practiceSectionCount('business', 'openEngagements') }} · Subs {{ ui.practiceSectionCount('business', 'activeSubscriptions') }} · Proposals {{ ui.practiceSectionCount('business', 'openProposals') }}</p>
-        </article>
-        <article class="panel compact">
-          <h3>Client <span class="badge" *ngIf="ui.practiceSectionLive('client')">live</span></h3>
-          <p>Total {{ ui.practiceSectionCount('client', 'total') }} · Active {{ ui.practiceSectionCount('client', 'active') }}</p>
-          <p class="muted">Prospect {{ ui.practiceSectionCount('client', 'prospect') }}</p>
-        </article>
-        <article class="panel compact">
-          <h3>Work <span class="badge" *ngIf="ui.practiceSectionLive('work')">live</span></h3>
-          <p>Open tasks {{ ui.practiceSectionCount('work', 'openTasks') }} · Overdue {{ ui.practiceSectionCount('work', 'overdueTasks') }}</p>
-          <p class="muted">Assignments {{ ui.practiceSectionCount('work', 'openAssignments') }}</p>
-        </article>
-        <article class="panel compact">
-          <h3>Compliance <span class="badge" *ngIf="ui.practiceSectionLive('compliance')">live</span></h3>
-          <p>Due week {{ ui.practiceSectionCount('compliance', 'dueThisWeek') }} · Overdue {{ ui.practiceSectionCount('compliance', 'overdue') }}</p>
-          <p class="muted">Masters {{ ui.practiceSectionCount('compliance', 'masterItems') }} · Filed {{ ui.practiceSectionCount('compliance', 'filed') }}</p>
-        </article>
-        <article class="panel compact">
-          <h3>Financial <span class="badge" *ngIf="ui.practiceSectionLive('financial')">live</span></h3>
-          <p>
-            Due {{ ui.practiceSectionCount('financial', 'invoicesDue') }} · Outstanding ₹{{
-              $any(dash.financial)?.['outstandingTotal'] || 0
-            }}
-          </p>
-          <p class="muted">
-            Collections MTD ₹{{ $any(dash.financial)?.['collectionsMtd'] || 0 }} · Expenses MTD ₹{{
-              $any(dash.financial)?.['expensesMtd'] || 0
-            }}
-            · Hours MTD {{ $any(dash.financial)?.['approvedHoursMtd'] || 0 }}
-          </p>
-        </article>
-      </div>
-      <section class="panel compact" *ngIf="ui.isPracticeFirm() && ui.practicePartnerBriefing as brief" style="margin-top: 0.75rem">
-        <div class="row between wrap">
-          <h3>Partner daily briefing</h3>
-          <button type="button" class="btn" (click)="ui.loadPracticePartnerBriefing()">Refresh</button>
-        </div>
-        <p>
-          Today’s deadlines {{ $any(brief['summary'])?.deadlinesToday || 0 }} · Approvals
-          {{ $any(brief['summary'])?.approvalsPending || 0 }} · Team overload
-          {{ $any(brief['summary'])?.teamOverloaded || 0 }} · Collections due ₹{{
-            $any(brief['summary'])?.collectionsDueTotal || 0
-          }}
-        </p>
-        <ul class="member-list" *ngIf="($any(brief['todaysDeadlines']) || []).length">
-          <li *ngFor="let d of ($any(brief['todaysDeadlines']) || []).slice(0, 5)">
-            <strong>{{ d['title'] }}</strong>
-            <span class="muted">{{ d['kind'] }} · {{ d['accountName'] }}</span>
-          </li>
-        </ul>
-        <div class="row wrap">
-          <button type="button" class="btn" (click)="ui.setModule('mis')">Open MIS</button>
-        </div>
-      </section>
-      <p class="hint" *ngIf="ui.practiceCategories.length">
-        Service categories:
-        <span *ngFor="let c of ui.practiceCategories; let last = last"
-          >{{ c['letter'] ? c['letter'] + ':' : '' }}{{ c['code'] }}{{ last ? '' : ', ' }}</span
-        >
+    <p>
+      Today’s deadlines {{ $any(brief['summary'])?.deadlinesToday || 0 }} · Approvals
+      {{ $any(brief['summary'])?.approvalsPending || 0 }} · Team overload
+      {{ $any(brief['summary'])?.teamOverloaded || 0 }} · Collections due ₹{{
+        $any(brief['summary'])?.collectionsDueTotal || 0
+      }}
+    </p>
+    <ul class="member-list" *ngIf="($any(brief['todaysDeadlines']) || []).length">
+      <li *ngFor="let d of ($any(brief['todaysDeadlines']) || []).slice(0, 5)">
+        <strong>{{ d['title'] }}</strong>
+        <span class="muted">{{ d['kind'] }} · {{ d['accountName'] }}</span>
+      </li>
+    </ul>
+  </section>
+</section>
+
+<div class="grid-2" *ngIf="ui.isPracticeFirm()" style="margin-bottom: 0.75rem">
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>Outstanding invoices</h2>
+      <button type="button" class="btn" (click)="ui.setModule('finance')">Open finance</button>
+    </div>
+    <table class="table" *ngIf="ui.outstandingInvoices().length; else noOut">
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Status</th>
+          <th>Due</th>
+          <th class="num">Outstanding</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let inv of ui.outstandingInvoices()">
+          <td>{{ inv['invoiceNumber'] }}</td>
+          <td><span class="badge">{{ inv['status'] }}</span></td>
+          <td>{{ inv['dueDate'] || '—' }}</td>
+          <td>₹{{ inv['outstandingAmount'] || 0 }}</td>
+          <td>
+            <button
+              type="button"
+              class="btn ghost"
+              (click)="ui.openPracticeInvoicePrint(inv['id'], inv['invoiceNumber'])"
+            >
+              Print
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-template #noOut>
+      <p class="muted">No open receivables.</p>
+    </ng-template>
+  </section>
+
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>Compliance calendar</h2>
+      <button type="button" class="btn" (click)="ui.setModule('compliance')">Open compliance</button>
+    </div>
+    <ul class="member-list">
+      <li *ngFor="let e of ui.upcomingComplianceEvents()">
+        <strong>{{ e['title'] || e['complianceName'] || e['name'] || 'Filing' }}</strong>
+        <span class="muted">
+          {{ e['dueDate'] || e['date'] || e['periodLabel'] || '—' }}
+          <span *ngIf="e['accountName']"> · {{ e['accountName'] }}</span>
+          <span *ngIf="e['status']"> · {{ e['status'] }}</span>
+        </span>
+      </li>
+      <li *ngIf="!ui.upcomingComplianceEvents().length" class="muted">
+        No compliance events in the current window — seed defaults on Compliance if empty.
+      </li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="row between wrap">
+    <h2>My Day · Calendar <span class="muted">{{ ui.weekLabel }}</span></h2>
+    <div class="row wrap">
+      <button type="button" class="btn" [class.primary]="ui.calendarView === 'day'" (click)="ui.setCalendarView('day')">Day</button>
+      <button type="button" class="btn" [class.primary]="ui.calendarView === 'week'" (click)="ui.setCalendarView('week')">Week</button>
+      <button type="button" class="btn" [class.primary]="ui.calendarView === 'month'" (click)="ui.setCalendarView('month')">Month</button>
+      <button type="button" class="btn" (click)="ui.shiftCalendar(-1)">Previous</button>
+      <button type="button" class="btn" (click)="ui.loadCalendar()">Today</button>
+      <button type="button" class="btn" (click)="ui.shiftCalendar(1)">Next</button>
+    </div>
+  </div>
+  <div class="week-grid" [class.day-grid]="ui.calendarView === 'day'">
+    <article class="week-day" *ngFor="let day of ui.weekDays" [class.muted]="day['inRange'] === false">
+      <h3>{{ day['date'] }}</h3>
+      <p *ngFor="let task of ui.dayItems(day, 'tasks')">
+        <button type="button" class="text-btn" (click)="ui.openCalendarItem(task)">{{ task['title'] }}</button>
+        <span class="muted">{{ task['relatedType'] }}</span>
+        <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(task)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(task['id']))">Done</button>
+        <button type="button" class="btn" *ngIf="ui.isFollowUpTask(task) && ui.closingTaskId !== +$any(task['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(task)">Done</button>
+        <ng-container *ngTemplateOutlet="followClose; context: { $implicit: task }"></ng-container>
       </p>
-      <div class="row wrap" *ngIf="ui.isPracticeFirm()">
-        <button type="button" class="btn" (click)="ui.setModule('catalogue')">Catalogue</button>
-        <button type="button" class="btn" (click)="ui.setModule('proposals')">Proposals</button>
-        <button type="button" class="btn" (click)="ui.setModule('work')">Work</button>
-        <button type="button" class="btn" (click)="ui.setModule('compliance')">Compliance</button>
-        <button type="button" class="btn" (click)="ui.setModule('finance')">Finance</button>
-        <button type="button" class="btn" (click)="ui.setModule('mis')">MIS</button>
-        <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
-          Seed catalogue
-        </button>
-      </div>
-    </section>
-    <section class="panel">
-      <div class="row between wrap">
-        <h2>Calendar <span class="muted">{{ ui.weekLabel }}</span></h2>
-        <div class="row wrap">
-          <button type="button" class="btn" [class.primary]="ui.calendarView === 'day'" (click)="ui.setCalendarView('day')">Day</button>
-          <button type="button" class="btn" [class.primary]="ui.calendarView === 'week'" (click)="ui.setCalendarView('week')">Week</button>
-          <button type="button" class="btn" [class.primary]="ui.calendarView === 'month'" (click)="ui.setCalendarView('month')">Month</button>
-          <button type="button" class="btn" (click)="ui.shiftCalendar(-1)">Previous</button>
-          <button type="button" class="btn" (click)="ui.loadCalendar()">Today</button>
-          <button type="button" class="btn" (click)="ui.shiftCalendar(1)">Next</button>
-        </div>
-      </div>
-      <div class="week-grid" [class.day-grid]="ui.calendarView === 'day'">
-        <article class="week-day" *ngFor="let day of ui.weekDays" [class.muted]="day['inRange'] === false">
-          <h3>{{ day['date'] }}</h3>
-          <p *ngFor="let task of ui.dayItems(day, 'tasks')">
-            <button type="button" class="text-btn" (click)="ui.openCalendarItem(task)">{{ task['title'] }}</button>
-            <span class="muted">{{ task['relatedType'] }}</span>
-            <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(task)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(task['id']))">Done</button>
-            <button type="button" class="btn" *ngIf="ui.isFollowUpTask(task) && ui.closingTaskId !== +$any(task['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(task)">Done</button>
-            <ng-container *ngTemplateOutlet="followClose; context: { $implicit: task }"></ng-container>
-          </p>
-          <p *ngFor="let meeting of ui.dayItems(day, 'meetings')">
-            <button type="button" class="text-btn" (click)="ui.openCalendarItem(meeting)">{{ meeting['title'] }}</button>
-            <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: meeting }"></ng-container>
-          </p>
-          <p class="muted" *ngIf="!ui.dayItems(day, 'tasks').length && !ui.dayItems(day, 'meetings').length">—</p>
-        </article>
-      </div>
-    </section>
-    <ng-template #meetingChange let-meeting>
-      <button type="button" class="btn" *ngIf="ui.movingMeetingId !== +meeting['id']" [disabled]="ui.busy" (click)="ui.beginMoveMeeting(meeting)">Move</button>
-      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.cancelMeeting(+$any(meeting['id']))">Cancel</button>
-      <span class="follow-close" *ngIf="ui.movingMeetingId === +meeting['id']">
-        <input type="datetime-local" [(ngModel)]="ui.meetingMoveWhen" [name]="'move-' + meeting['id']" />
-        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.saveMovedMeeting(+$any(meeting['id']))">Save time</button>
-      </span>
-    </ng-template>
-    <ng-template #followClose let-task>
-      <span class="follow-close" *ngIf="ui.closingTaskId === +task['id']">
-        <input type="date" [(ngModel)]="ui.followUpNextDate" [name]="'next-' + task['id']" />
-        <input type="text" [(ngModel)]="ui.followUpNote" [name]="'note-' + task['id']" placeholder="What happened" maxlength="500" />
-        <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(task['id']))">Close follow-up</button>
-      </span>
-    </ng-template>
-    <div class="grid-3">
-      <section class="panel">
-        <h2>Overdue <span class="badge warn">{{ ui.myDayCount('overdueTasks') }}</span></h2>
-        <ul class="member-list">
-          <li *ngFor="let t of ui.myDayRows('overdueTasks')">
-            <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
-            <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }} · {{ $any(t['dueAt']) | date: 'short' }}</span>
-            <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
-            <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
-            <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
-          </li>
-          <li *ngIf="!ui.myDayRows('overdueTasks').length" class="muted">Nothing overdue.</li>
-        </ul>
-      </section>
-      <section class="panel">
-        <h2>Due today <span class="badge">{{ ui.myDayCount('dueToday') }}</span></h2>
-        <ul class="member-list">
-          <li *ngFor="let t of ui.myDayRows('dueToday')">
-            <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
-            <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }}</span>
-            <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
-            <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
-            <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
-          </li>
-          <li *ngIf="!ui.myDayRows('dueToday').length" class="muted">No tasks due today.</li>
-        </ul>
-      </section>
-      <section class="panel">
-        <h2>Meetings today <span class="badge">{{ ui.myDayCount('meetingsToday') }}</span></h2>
-        <ul class="member-list">
-          <li *ngFor="let m of ui.myDayRows('meetingsToday')">
-            <button type="button" class="text-btn" (click)="ui.openCalendarItem(m)"><strong>{{ m['title'] }}</strong></button>
-            <span class="muted">{{ $any(m['startsAt']) | date: 'shortTime' }} · {{ m['relatedType'] }} #{{ m['relatedId'] }}</span>
-            <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: m }"></ng-container>
-          </li>
-          <li *ngIf="!ui.myDayRows('meetingsToday').length" class="muted">No meetings scheduled today.</li>
-        </ul>
-      </section>
-    </div>
-    <div class="grid-2">
-      <section class="panel">
-        <h2>Hot leads <span class="badge">{{ ui.myDayCount('hotLeads') }}</span></h2>
-        <ul class="member-list">
-          <li *ngFor="let L of ui.myDayRows('hotLeads')" class="clickable" (click)="ui.openMyDayLead(+$any(L['id']))">
-            <strong>#{{ L['id'] }} {{ L['title'] }}</strong>
-            <span class="badge">score {{ L['score'] }}</span>
-            <span class="muted">{{ L['displayName'] || L['companyName'] || '—' }}</span>
-          </li>
-          <li *ngIf="!ui.myDayRows('hotLeads').length" class="muted">
-            No open leads at/above score {{ ui.myDay?.['hotMinScore'] || ui.scoreBandForm.hotMin || 70 }}.
-          </li>
-        </ul>
-      </section>
-      <section class="panel">
-        <h2>Open approvals <span class="badge">{{ ui.myDayCount('openApprovals') }}</span></h2>
-        <ul class="member-list">
-          <li *ngFor="let a of ui.myDayRows('openApprovals')">
-            <strong>{{ a['title'] }}</strong>
-            <span class="muted">{{ a['objectType'] }} #{{ a['objectId'] }}</span>
-            <button type="button" class="btn" (click)="ui.decide(+$any(a['id']), true)">Approve</button>
-            <button type="button" class="btn ghost" (click)="ui.decide(+$any(a['id']), false)">Reject</button>
-          </li>
-          <li *ngIf="!ui.myDayRows('openApprovals').length" class="muted">No pending approvals.</li>
-        </ul>
-      </section>
-    </div>
-    <section class="panel">
-      <h2>Recent activities</h2>
-      <ul class="member-list">
-        <li *ngFor="let a of ui.myDayActivities">
-          <span class="badge">{{ a['type'] }}</span>
-          <strong>{{ a['title'] }}</strong>
-          <span class="muted">{{ a['relatedType'] }} #{{ a['relatedId'] }} · {{ $any(a['occurredAt']) | date: 'short' }}</span>
-        </li>
-        <li *ngIf="!ui.myDayActivities.length" class="muted">No recent tasks/meetings/calls/notes in window.</li>
-      </ul>
-    </section>
+      <p *ngFor="let meeting of ui.dayItems(day, 'meetings')">
+        <button type="button" class="text-btn" (click)="ui.openCalendarItem(meeting)">{{ meeting['title'] }}</button>
+        <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: meeting }"></ng-container>
+      </p>
+      <p class="muted" *ngIf="!ui.dayItems(day, 'tasks').length && !ui.dayItems(day, 'meetings').length">—</p>
+    </article>
+  </div>
+</section>
+
+<ng-template #meetingChange let-meeting>
+  <button type="button" class="btn" *ngIf="ui.movingMeetingId !== +meeting['id']" [disabled]="ui.busy" (click)="ui.beginMoveMeeting(meeting)">Move</button>
+  <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.cancelMeeting(+$any(meeting['id']))">Cancel</button>
+  <span class="follow-close" *ngIf="ui.movingMeetingId === +meeting['id']">
+    <input type="datetime-local" [(ngModel)]="ui.meetingMoveWhen" [name]="'move-' + meeting['id']" />
+    <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.saveMovedMeeting(+$any(meeting['id']))">Save time</button>
+  </span>
+</ng-template>
+<ng-template #followClose let-task>
+  <span class="follow-close" *ngIf="ui.closingTaskId === +task['id']">
+    <input type="date" [(ngModel)]="ui.followUpNextDate" [name]="'next-' + task['id']" />
+    <input type="text" [(ngModel)]="ui.followUpNote" [name]="'note-' + task['id']" placeholder="What happened" maxlength="500" />
+    <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(task['id']))">Close follow-up</button>
+  </span>
+</ng-template>
+
+<div class="grid-3">
+  <section class="panel">
+    <h2>Overdue <span class="badge warn">{{ ui.myDayCount('overdueTasks') }}</span></h2>
+    <ul class="member-list">
+      <li *ngFor="let t of ui.myDayRows('overdueTasks')">
+        <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
+        <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }} · {{ $any(t['dueAt']) | date: 'short' }}</span>
+        <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
+        <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
+        <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
+      </li>
+      <li *ngIf="!ui.myDayRows('overdueTasks').length" class="muted">Nothing overdue.</li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Due today <span class="badge">{{ ui.myDayCount('dueToday') }}</span></h2>
+    <ul class="member-list">
+      <li *ngFor="let t of ui.myDayRows('dueToday')">
+        <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
+        <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }}</span>
+        <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
+        <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
+        <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
+      </li>
+      <li *ngIf="!ui.myDayRows('dueToday').length" class="muted">No tasks due today.</li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Meetings today <span class="badge">{{ ui.myDayCount('meetingsToday') }}</span></h2>
+    <ul class="member-list">
+      <li *ngFor="let m of ui.myDayRows('meetingsToday')">
+        <button type="button" class="text-btn" (click)="ui.openCalendarItem(m)"><strong>{{ m['title'] }}</strong></button>
+        <span class="muted">{{ $any(m['startsAt']) | date: 'shortTime' }} · {{ m['relatedType'] }} #{{ m['relatedId'] }}</span>
+        <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: m }"></ng-container>
+      </li>
+      <li *ngIf="!ui.myDayRows('meetingsToday').length" class="muted">No meetings scheduled today.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="panel">
+    <h2>Hot leads <span class="badge">{{ ui.myDayCount('hotLeads') }}</span></h2>
+    <ul class="member-list">
+      <li *ngFor="let L of ui.myDayRows('hotLeads')" class="clickable" (click)="ui.openMyDayLead(+$any(L['id']))">
+        <strong>#{{ L['id'] }} {{ L['title'] }}</strong>
+        <span class="badge">score {{ L['score'] }}</span>
+        <span class="muted">{{ L['displayName'] || L['companyName'] || '—' }}</span>
+      </li>
+      <li *ngIf="!ui.myDayRows('hotLeads').length" class="muted">
+        No open leads at/above score {{ ui.myDay?.['hotMinScore'] || ui.scoreBandForm.hotMin || 70 }}.
+      </li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Open approvals <span class="badge">{{ ui.myDayCount('openApprovals') }}</span></h2>
+    <ul class="member-list">
+      <li *ngFor="let a of ui.myDayRows('openApprovals')">
+        <strong>{{ a['title'] }}</strong>
+        <span class="muted">{{ a['objectType'] }} #{{ a['objectId'] }}</span>
+        <button type="button" class="btn" (click)="ui.decide(+$any(a['id']), true)">Approve</button>
+        <button type="button" class="btn ghost" (click)="ui.decide(+$any(a['id']), false)">Reject</button>
+      </li>
+      <li *ngIf="!ui.myDayRows('openApprovals').length" class="muted">No pending approvals.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Recent activity</h2>
+  <ul class="member-list">
+    <li *ngFor="let a of ui.myDayActivities">
+      <span class="badge">{{ a['type'] }}</span>
+      <strong>{{ a['title'] }}</strong>
+      <span class="muted">{{ a['relatedType'] }} #{{ a['relatedId'] }} · {{ $any(a['occurredAt']) | date: 'short' }}</span>
+    </li>
+    <li *ngIf="!ui.myDayActivities.length" class="muted">No recent tasks/meetings/calls/notes in window.</li>
+  </ul>
+</section>
+
+<div class="row wrap" *ngIf="ui.showDeveloperTools && ui.isPracticeFirm()" style="margin-top: 0.5rem">
+  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">Seed catalogue</button>
+</div>

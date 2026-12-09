@@ -3,40 +3,67 @@
     <span class="mark">SF</span>
     <div>
       <h1>SugamFlow CRM</h1>
-      <p class="tag">Phase 5 · Sprint 7 — omnichannel WA/SMS/Email</p>
+      <p class="tag" *ngIf="ui.isPracticeFirm(); else genericTag">CA / CS Practice desk</p>
+      <ng-template #genericTag>
+        <p class="tag">Customer relationship workspace</p>
+      </ng-template>
     </div>
   </div>
   <div class="tenant-bar">
+    <ng-container *ngIf="ui.hasAuthToken; else guestActions">
+      <span class="session-chip" *ngIf="ui.workspace as ws">
+        {{ ws.name }} · {{ ws.templateCode || '—' }}
+      </span>
+      <button type="button" class="btn ghost" (click)="ui.logout()">Logout</button>
+      <button
+        type="button"
+        class="btn ghost"
+        title="Developer tools"
+        (click)="ui.toggleDeveloperTools()"
+      >
+        {{ ui.showDeveloperTools ? 'Hide tools' : 'Admin' }}
+      </button>
+    </ng-container>
+    <ng-template #guestActions>
+      <button type="button" class="btn primary" (click)="ui.showLogin = !ui.showLogin">Sign in</button>
+    </ng-template>
+  </div>
+</header>
+
+<section class="panel compact login-panel" *ngIf="ui.showLogin || !ui.hasAuthToken" style="margin: 0 1.25rem 0.75rem">
+  <h2>Sign in</h2>
+  <div class="row wrap">
+    <input [(ngModel)]="ui.loginShopId" name="loginShop" placeholder="Shop / firm id" />
+    <input [(ngModel)]="ui.loginUsername" name="loginUser" placeholder="Username" />
+    <input type="password" [(ngModel)]="ui.loginPassword" name="loginPass" placeholder="Password" />
+    <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.login()">Sign in</button>
+  </div>
+  <p class="hint" *ngIf="ui.showDeveloperTools">
+    Demo: shopId <code>PRACTICE-DEMO-01</code> or <code>CRM-DEMO-01</code> · user <code>demo</code> · password
+    <code>Demo@2026</code>.
+  </p>
+</section>
+
+<section class="panel compact developer-panel" *ngIf="ui.showDeveloperTools" style="margin: 0 1.25rem 0.75rem">
+  <div class="row between wrap">
+    <h2>Admin / Developer</h2>
+    <span class="muted">Hidden from normal desk use</span>
+  </div>
+  <div class="row wrap">
     <label for="tenant">Tenant</label>
-    <input id="tenant" [(ngModel)]="ui.tenantDraft" name="tenant" placeholder="CRM-DEMO-01" />
+    <input id="tenant" [(ngModel)]="ui.tenantDraft" name="tenant" placeholder="PRACTICE-DEMO-01" />
     <label for="shop">Shop</label>
     <input
       id="shop"
       [(ngModel)]="ui.shopDraft"
       name="shop"
-      placeholder="CRM-DEMO-01"
-      title="X-Shop-Id (use shopId string, e.g. CRM-DEMO-01)"
+      placeholder="PRACTICE-DEMO-01"
+      title="X-Shop-Id"
     />
     <button type="button" class="btn" (click)="ui.saveTenant()">Set</button>
-    <button type="button" class="btn" (click)="ui.showLogin = !ui.showLogin">Login</button>
-    <button type="button" class="btn ghost" *ngIf="ui.hasAuthToken" (click)="ui.logout()">Logout</button>
     <button type="button" class="btn ghost" (click)="ui.refreshStatus()">Ping</button>
   </div>
-</header>
-
-<section class="panel compact" *ngIf="ui.showLogin" style="margin: 0 1.25rem 0.75rem">
-  <h2>Auth login</h2>
-  <div class="row wrap">
-    <input [(ngModel)]="ui.loginShopId" name="loginShop" placeholder="shopId" />
-    <input [(ngModel)]="ui.loginUsername" name="loginUser" placeholder="username" />
-    <input type="password" [(ngModel)]="ui.loginPassword" name="loginPass" placeholder="password" />
-    <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.login()">Sign in</button>
-  </div>
-  <p class="hint">
-    Demo: shopId <code>CRM-DEMO-01</code> · user <code>demo</code> · password <code>Demo@2026</code>.
-    Uses auth-service POST /api/v1/auth/login (Bearer required for /api/v1/crm/**).
-  </p>
-  <div class="row wrap">
+  <div class="row wrap" style="margin-top: 0.5rem">
     <input [(ngModel)]="ui.authUserDraft" name="authUser" placeholder="user id" style="max-width: 7rem" />
     <input
       [(ngModel)]="ui.authTokenDraft"

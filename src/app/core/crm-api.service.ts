@@ -632,6 +632,10 @@ export class CrmApiService {
     return this.http.get<Record<string, unknown>>(`${this.base}/practice/firm`);
   }
 
+  updatePracticeFirm(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/firm`, body);
+  }
+
   ensurePracticeFirmDefaults(): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/firm/ensure-defaults`, {});
   }
