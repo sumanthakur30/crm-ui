@@ -1,23 +1,17 @@
-<div class="page-head row between wrap" style="margin-bottom: 0.75rem">
+<div class="dash-hero">
   <div>
-    <h1 style="margin: 0; font-size: 1.35rem">{{ ui.isPracticeFirm() ? 'Practice dashboard' : 'My Day' }}</h1>
-    <p class="muted" style="margin: 0.25rem 0 0">
-      Live firm health, work, compliance, and collections
-      <span *ngIf="ui.myDay as d"> · {{ d['timezone'] }} · {{ $any(d['asOf']) | date: 'short' }}</span>
+    <h1>{{ ui.dashboardGreeting() }}</h1>
+    <p class="lead">
+      {{
+        ui.isPracticeFirm()
+          ? 'Your firm overview — clients, work, compliance, and collections from live practice data.'
+          : 'Your workspace overview — tasks, meetings, and pipeline activity for today.'
+      }}
     </p>
   </div>
   <div class="row wrap">
-    <button type="button" class="btn" (click)="refreshHome()">
-      Refresh
-    </button>
-    <button
-      type="button"
-      class="btn ghost"
-      *ngIf="ui.showDeveloperTools"
-      (click)="ui.processSla()"
-    >
-      Process SLA
-    </button>
+    <button type="button" class="btn" (click)="refreshHome()">Refresh</button>
+    <button type="button" class="btn ghost" *ngIf="ui.showDeveloperTools" (click)="ui.processSla()">Process SLA</button>
     <button
       type="button"
       class="btn ghost"
@@ -30,46 +24,101 @@
   </div>
 </div>
 
-<section class="panel" *ngIf="ui.practiceDashboard as dash" style="margin-bottom: 0.75rem">
-  <div class="row between wrap">
-    <h2 style="margin: 0">Firm health</h2>
-    <span class="muted">{{ dash.asOf | date: 'short' }} · {{ dash.templateCode || '—' }}</span>
-  </div>
-  <div class="kpi-strip">
+<section *ngIf="ui.isPracticeFirm()">
+  <div class="kpi-strip" *ngIf="ui.practiceDashboard as dash; else kpiEmpty">
     <article class="kpi-card">
-      <p class="kpi-label">Clients</p>
+      <div class="kpi-card-head">
+        <p class="kpi-label">Clients</p>
+        <span class="kpi-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        </span>
+      </div>
       <p class="kpi-value">{{ ui.practiceSectionCount('client', 'active') }}</p>
-      <p class="kpi-sub">{{ ui.practiceSectionCount('client', 'total') }} total · {{ ui.practiceSectionCount('client', 'prospect') }} prospect</p>
+      <p class="kpi-sub">
+        {{ ui.practiceSectionCount('client', 'total') }} total · {{ ui.practiceSectionCount('client', 'prospect') }} prospect
+      </p>
     </article>
+
     <article class="kpi-card">
-      <p class="kpi-label">Open work</p>
+      <div class="kpi-card-head">
+        <p class="kpi-label">Open work</p>
+        <span class="kpi-icon" [class.warn]="ui.practiceSectionCount('work', 'overdueTasks') !== '0' && ui.practiceSectionCount('work', 'overdueTasks') !== '—'" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+        </span>
+      </div>
       <p class="kpi-value">{{ ui.practiceSectionCount('work', 'openTasks') }}</p>
-      <p class="kpi-sub">{{ ui.practiceSectionCount('work', 'overdueTasks') }} overdue · {{ ui.practiceSectionCount('work', 'openAssignments') }} assignments</p>
+      <p class="kpi-sub">
+        {{ ui.practiceSectionCount('work', 'overdueTasks') }} overdue · {{ ui.practiceSectionCount('work', 'openAssignments') }} assignments
+      </p>
     </article>
+
     <article class="kpi-card">
-      <p class="kpi-label">Compliance</p>
+      <div class="kpi-card-head">
+        <p class="kpi-label">Compliance</p>
+        <span class="kpi-icon ok" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+        </span>
+      </div>
       <p class="kpi-value">{{ ui.practiceSectionCount('compliance', 'dueThisWeek') }}</p>
       <p class="kpi-sub">due this week · {{ ui.practiceSectionCount('compliance', 'overdue') }} overdue</p>
     </article>
+
     <article class="kpi-card">
-      <p class="kpi-label">Outstanding</p>
-      <p class="kpi-value">₹{{ $any(dash.financial)?.['outstandingTotal'] || 0 }}</p>
-      <p class="kpi-sub">{{ ui.practiceSectionCount('financial', 'invoicesDue') }} invoices · MTD ₹{{ $any(dash.financial)?.['collectionsMtd'] || 0 }}</p>
+      <div class="kpi-card-head">
+        <p class="kpi-label">Outstanding</p>
+        <span class="kpi-icon danger" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M12 1v22" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+        </span>
+      </div>
+      <p class="kpi-value">₹{{ $any(dash.financial)?.['outstandingTotal'] ?? '—' }}</p>
+      <p class="kpi-sub">
+        {{ ui.practiceSectionCount('financial', 'invoicesDue') }} invoices · MTD ₹{{ $any(dash.financial)?.['collectionsMtd'] ?? '—' }}
+      </p>
     </article>
   </div>
-
-  <section class="panel compact" *ngIf="ui.isPracticeFirm() && ui.practicePartnerBriefing as brief" style="margin-top: 0.35rem">
-    <div class="row between wrap">
-      <h3 style="margin: 0">Partner briefing</h3>
-      <button type="button" class="btn" (click)="ui.loadPracticePartnerBriefing()">Refresh</button>
+  <ng-template #kpiEmpty>
+    <div class="dash-panel">
+      <p class="dash-empty">Firm health metrics will appear once the practice dashboard API responds.</p>
     </div>
-    <p>
-      Today’s deadlines {{ $any(brief['summary'])?.deadlinesToday || 0 }} · Approvals
-      {{ $any(brief['summary'])?.approvalsPending || 0 }} · Team overload
-      {{ $any(brief['summary'])?.teamOverloaded || 0 }} · Collections due ₹{{
-        $any(brief['summary'])?.collectionsDueTotal || 0
-      }}
-    </p>
+  </ng-template>
+
+  <section class="dash-panel" style="margin-top: 16px" *ngIf="ui.practicePartnerBriefing as brief">
+    <div class="dash-panel-head">
+      <h2>Business overview</h2>
+      <button type="button" class="btn ghost" (click)="ui.loadPracticePartnerBriefing()">Refresh</button>
+    </div>
+    <div class="kpi-strip" style="margin: 0">
+      <article class="kpi-card" style="min-height: auto; box-shadow: none">
+        <p class="kpi-label">Deadlines today</p>
+        <p class="kpi-value" style="font-size: 1.25rem">{{ $any(brief['summary'])?.deadlinesToday || 0 }}</p>
+      </article>
+      <article class="kpi-card" style="min-height: auto; box-shadow: none">
+        <p class="kpi-label">Approvals</p>
+        <p class="kpi-value" style="font-size: 1.25rem">{{ $any(brief['summary'])?.approvalsPending || 0 }}</p>
+      </article>
+      <article class="kpi-card" style="min-height: auto; box-shadow: none">
+        <p class="kpi-label">Team overload</p>
+        <p class="kpi-value" style="font-size: 1.25rem">{{ $any(brief['summary'])?.teamOverloaded || 0 }}</p>
+      </article>
+      <article class="kpi-card" style="min-height: auto; box-shadow: none">
+        <p class="kpi-label">Collections due</p>
+        <p class="kpi-value" style="font-size: 1.25rem">₹{{ $any(brief['summary'])?.collectionsDueTotal || 0 }}</p>
+      </article>
+    </div>
     <ul class="member-list" *ngIf="($any(brief['todaysDeadlines']) || []).length">
       <li *ngFor="let d of ($any(brief['todaysDeadlines']) || []).slice(0, 5)">
         <strong>{{ d['title'] }}</strong>
@@ -79,10 +128,10 @@
   </section>
 </section>
 
-<div class="grid-2" *ngIf="ui.isPracticeFirm()" style="margin-bottom: 0.75rem">
-  <section class="panel">
-    <div class="row between wrap">
-      <h2>Outstanding invoices</h2>
+<div class="dash-grid" *ngIf="ui.isPracticeFirm()" style="margin-top: 16px">
+  <section class="dash-panel">
+    <div class="dash-panel-head">
+      <h2>Financial overview</h2>
       <button type="button" class="btn" (click)="ui.setModule('finance')">Open finance</button>
     </div>
     <table class="table" *ngIf="ui.outstandingInvoices().length; else noOut">
@@ -114,12 +163,12 @@
       </tbody>
     </table>
     <ng-template #noOut>
-      <p class="muted">No open receivables.</p>
+      <p class="dash-empty">No open receivables.</p>
     </ng-template>
   </section>
 
-  <section class="panel">
-    <div class="row between wrap">
+  <section class="dash-panel">
+    <div class="dash-panel-head">
       <h2>Compliance calendar</h2>
       <button type="button" class="btn" (click)="ui.setModule('compliance')">Open compliance</button>
     </div>
@@ -132,15 +181,54 @@
           <span *ngIf="e['status']"> · {{ e['status'] }}</span>
         </span>
       </li>
-      <li *ngIf="!ui.upcomingComplianceEvents().length" class="muted">
-        No compliance events in the current window — seed defaults on Compliance if empty.
+      <li *ngIf="!ui.upcomingComplianceEvents().length" class="muted" style="border: 0; justify-content: center; padding: 1.25rem 0">
+        No compliance events in the current window.
       </li>
     </ul>
   </section>
 </div>
 
-<section class="panel">
-  <div class="row between wrap">
+<section class="dash-panel" style="margin-top: 16px" *ngIf="ui.isPracticeFirm()">
+  <div class="dash-panel-head">
+    <h2>Work management</h2>
+    <button type="button" class="btn" (click)="ui.setModule('work')">Open work</button>
+  </div>
+  <div class="dash-grid-3">
+    <div>
+      <h3 style="margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--sf-muted)">Overdue <span class="badge warn">{{ ui.myDayCount('overdueTasks') }}</span></h3>
+      <ul class="member-list">
+        <li *ngFor="let t of ui.myDayRows('overdueTasks').slice(0, 4)">
+          <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
+          <button type="button" class="btn ghost" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
+        </li>
+        <li *ngIf="!ui.myDayRows('overdueTasks').length" class="muted">Nothing overdue.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--sf-muted)">Due today <span class="badge">{{ ui.myDayCount('dueToday') }}</span></h3>
+      <ul class="member-list">
+        <li *ngFor="let t of ui.myDayRows('dueToday').slice(0, 4)">
+          <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
+          <button type="button" class="btn ghost" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
+        </li>
+        <li *ngIf="!ui.myDayRows('dueToday').length" class="muted">No tasks due today.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--sf-muted)">Meetings <span class="badge">{{ ui.myDayCount('meetingsToday') }}</span></h3>
+      <ul class="member-list">
+        <li *ngFor="let m of ui.myDayRows('meetingsToday').slice(0, 4)">
+          <button type="button" class="text-btn" (click)="ui.openCalendarItem(m)"><strong>{{ m['title'] }}</strong></button>
+          <span class="muted">{{ $any(m['startsAt']) | date: 'shortTime' }}</span>
+        </li>
+        <li *ngIf="!ui.myDayRows('meetingsToday').length" class="muted">No meetings today.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="dash-panel" style="margin-top: 16px">
+  <div class="dash-panel-head">
     <h2>My Day · Calendar <span class="muted">{{ ui.weekLabel }}</span></h2>
     <div class="row wrap">
       <button type="button" class="btn" [class.primary]="ui.calendarView === 'day'" (click)="ui.setCalendarView('day')">Day</button>
@@ -186,48 +274,32 @@
   </span>
 </ng-template>
 
-<div class="grid-3">
-  <section class="panel">
+<div class="dash-grid" style="margin-top: 16px" *ngIf="!ui.isPracticeFirm()">
+  <section class="dash-panel">
     <h2>Overdue <span class="badge warn">{{ ui.myDayCount('overdueTasks') }}</span></h2>
     <ul class="member-list">
       <li *ngFor="let t of ui.myDayRows('overdueTasks')">
         <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
         <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }} · {{ $any(t['dueAt']) | date: 'short' }}</span>
         <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
-        <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
-        <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
       </li>
       <li *ngIf="!ui.myDayRows('overdueTasks').length" class="muted">Nothing overdue.</li>
     </ul>
   </section>
-  <section class="panel">
+  <section class="dash-panel">
     <h2>Due today <span class="badge">{{ ui.myDayCount('dueToday') }}</span></h2>
     <ul class="member-list">
       <li *ngFor="let t of ui.myDayRows('dueToday')">
         <button type="button" class="text-btn" (click)="ui.openCalendarItem(t)"><strong>{{ t['title'] }}</strong></button>
-        <span class="muted">{{ t['relatedType'] }} #{{ t['relatedId'] }}</span>
         <button type="button" class="btn" *ngIf="!ui.isFollowUpTask(t)" [disabled]="ui.busy" (click)="ui.completeMyDayTask(+$any(t['id']))">Done</button>
-        <button type="button" class="btn" *ngIf="ui.isFollowUpTask(t) && ui.closingTaskId !== +$any(t['id'])" [disabled]="ui.busy" (click)="ui.beginFollowUpClose(t)">Done</button>
-        <ng-container *ngTemplateOutlet="followClose; context: { $implicit: t }"></ng-container>
       </li>
       <li *ngIf="!ui.myDayRows('dueToday').length" class="muted">No tasks due today.</li>
     </ul>
   </section>
-  <section class="panel">
-    <h2>Meetings today <span class="badge">{{ ui.myDayCount('meetingsToday') }}</span></h2>
-    <ul class="member-list">
-      <li *ngFor="let m of ui.myDayRows('meetingsToday')">
-        <button type="button" class="text-btn" (click)="ui.openCalendarItem(m)"><strong>{{ m['title'] }}</strong></button>
-        <span class="muted">{{ $any(m['startsAt']) | date: 'shortTime' }} · {{ m['relatedType'] }} #{{ m['relatedId'] }}</span>
-        <ng-container *ngTemplateOutlet="meetingChange; context: { $implicit: m }"></ng-container>
-      </li>
-      <li *ngIf="!ui.myDayRows('meetingsToday').length" class="muted">No meetings scheduled today.</li>
-    </ul>
-  </section>
 </div>
 
-<div class="grid-2">
-  <section class="panel">
+<div class="dash-grid" style="margin-top: 16px">
+  <section class="dash-panel">
     <h2>Hot leads <span class="badge">{{ ui.myDayCount('hotLeads') }}</span></h2>
     <ul class="member-list">
       <li *ngFor="let L of ui.myDayRows('hotLeads')" class="clickable" (click)="ui.openMyDayLead(+$any(L['id']))">
@@ -240,7 +312,7 @@
       </li>
     </ul>
   </section>
-  <section class="panel">
+  <section class="dash-panel">
     <h2>Open approvals <span class="badge">{{ ui.myDayCount('openApprovals') }}</span></h2>
     <ul class="member-list">
       <li *ngFor="let a of ui.myDayRows('openApprovals')">
@@ -254,8 +326,10 @@
   </section>
 </div>
 
-<section class="panel">
-  <h2>Recent activity</h2>
+<section class="dash-panel" style="margin-top: 16px">
+  <div class="dash-panel-head">
+    <h2>Recent activities</h2>
+  </div>
   <ul class="member-list">
     <li *ngFor="let a of ui.myDayActivities">
       <span class="badge">{{ a['type'] }}</span>
@@ -264,6 +338,50 @@
     </li>
     <li *ngIf="!ui.myDayActivities.length" class="muted">No recent tasks/meetings/calls/notes in window.</li>
   </ul>
+</section>
+
+<section class="dash-panel" style="margin-top: 16px">
+  <div class="dash-panel-head">
+    <h2>Quick actions</h2>
+  </div>
+  <div class="quick-actions">
+    <button type="button" class="quick-action" (click)="ui.setModule('accounts')">
+      <span class="qa-ico" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      </span>
+      {{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}
+    </button>
+    <button type="button" class="quick-action" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('work')">
+      <span class="qa-ico" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      </span>
+      Work
+    </button>
+    <button type="button" class="quick-action" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('compliance')">
+      <span class="qa-ico" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      </span>
+      Compliance
+    </button>
+    <button type="button" class="quick-action" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('finance')">
+      <span class="qa-ico" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+      </span>
+      Invoices
+    </button>
+    <button type="button" class="quick-action" (click)="ui.setModule('leads')">
+      <span class="qa-ico" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
+      </span>
+      Leads
+    </button>
+    <button type="button" class="quick-action" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('advanced')">
+      <span class="qa-ico" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+      </span>
+      Firm settings
+    </button>
+  </div>
 </section>
 
 <div class="row wrap" *ngIf="ui.showDeveloperTools && ui.isPracticeFirm()" style="margin-top: 0.5rem">

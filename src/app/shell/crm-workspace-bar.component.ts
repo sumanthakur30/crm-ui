@@ -1,14 +1,11 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AppComponent } from '../app.component';
-import {
-  CRM_PRIMARY_TAB_STORAGE_KEY,
-  CrmModuleId,
-  CrmNavService,
-  CrmPrimaryNavTab,
-} from '../core/crm-nav.service';
+import { CrmModuleId, CrmNavService } from '../core/crm-nav.service';
 import { CRM_UI } from '../core/crm-ui.token';
 import { CrmUiChangeService } from '../core/crm-ui-change.service';
+
+type SidebarGroup = 'work' | 'growth';
 
 @Component({
   selector: 'app-crm-workspace-bar',
@@ -16,7 +13,10 @@ import { CrmUiChangeService } from '../core/crm-ui-change.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CrmWorkspaceBarComponent implements OnInit, OnDestroy {
-  primaryTab: CrmPrimaryNavTab = 'workspace';
+  openGroups: Record<SidebarGroup, boolean> = {
+    work: true,
+    growth: false,
+  };
 
   private sub: Subscription | null = null;
   private navSub: Subscription | null = null;
@@ -29,11 +29,10 @@ export class CrmWorkspaceBarComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.primaryTab = this.readStoredPrimaryTab() ?? 'workspace';
-    this.syncPrimaryTabFromModule(this.nav.module, false);
+    this.syncGroupsFromModule(this.nav.module);
     this.sub = this.changes.changes$.subscribe(() => this.cdr.markForCheck());
     this.navSub = this.nav.module$.subscribe((module) => {
-      this.syncPrimaryTabFromModule(module, true);
+      this.syncGroupsFromModule(module);
       this.cdr.markForCheck();
     });
   }
@@ -43,44 +42,29 @@ export class CrmWorkspaceBarComponent implements OnInit, OnDestroy {
     this.navSub?.unsubscribe();
   }
 
-  selectPrimaryTab(tab: CrmPrimaryNavTab): void {
-    if (this.primaryTab === tab) {
-      return;
-    }
-    this.primaryTab = tab;
-    this.persistPrimaryTab(tab);
+  toggleGroup(group: SidebarGroup): void {
+    this.openGroups[group] = !this.openGroups[group];
     this.cdr.markForCheck();
   }
 
-  isPrimaryTab(tab: CrmPrimaryNavTab): boolean {
-    return this.primaryTab === tab;
+  isGroupOpen(group: SidebarGroup): boolean {
+    return !!this.openGroups[group];
   }
 
-  private syncPrimaryTabFromModule(module: CrmModuleId, persist: boolean): void {
-    const tab = CrmNavService.primaryTabForModule(module);
-    if (!tab || tab === this.primaryTab) {
-      return;
-    }
-    this.primaryTab = tab;
-    if (persist) {
-      this.persistPrimaryTab(tab);
-    }
+  isGroupActive(modules: CrmModuleId[]): boolean {
+    return modules.includes(this.ui.module);
   }
 
-  private readStoredPrimaryTab(): CrmPrimaryNavTab | null {
-    try {
-      const raw = localStorage.getItem(CRM_PRIMARY_TAB_STORAGE_KEY);
-      return CrmNavService.isPrimaryNavTab(raw) ? raw : null;
-    } catch {
-      return null;
-    }
+  onNavClick(): void {
+    this.ui.closeMobileSidebar();
   }
 
-  private persistPrimaryTab(tab: CrmPrimaryNavTab): void {
-    try {
-      localStorage.setItem(CRM_PRIMARY_TAB_STORAGE_KEY, tab);
-    } catch {
-      /* ignore quota / private mode */
+  private syncGroupsFromModule(module: CrmModuleId): void {
+    if (['work', 'catalogue', 'proposals', 'documents', 'portal'].includes(module)) {
+      this.openGroups.work = true;
+    }
+    if (['campaigns', 'policies', 'renewals', 'commission', 'enterprise'].includes(module)) {
+      this.openGroups.growth = true;
     }
   }
 }
