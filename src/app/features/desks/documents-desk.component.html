@@ -1,0 +1,89 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Document request</h2>
+    <p class="hint">Requested → Partially Received → Received → Verified / Rejected. Creates an in-app notification stub.</p>
+    <form class="form" (ngSubmit)="ui.createPracticeDocumentRequest()">
+      <label>Title * <input required [(ngModel)]="ui.documentRequestForm.title" name="drTitle" /></label>
+      <label>Account id * <input type="number" required [(ngModel)]="ui.documentRequestForm.accountId" name="drAcct" /></label>
+      <label>FY <input [(ngModel)]="ui.documentRequestForm.fiscalYear" name="drFy" placeholder="2026-27" /></label>
+      <label>Due <input type="date" [(ngModel)]="ui.documentRequestForm.dueDate" name="drDue" /></label>
+      <label>Description <textarea [(ngModel)]="ui.documentRequestForm.description" name="drDesc" rows="2"></textarea></label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Create request</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>In-app notifications</h2>
+      <div class="row wrap">
+        <button type="button" class="btn" (click)="ui.loadPracticeNotifications()">Refresh</button>
+        <button type="button" class="btn ghost" (click)="ui.seedPracticeDocumentCategories()">Seed doc categories</button>
+      </div>
+    </div>
+    <p class="hint">
+      Unread {{ ui.practiceNotificationSummary?.['unread'] || 0 }} · Email/WhatsApp config later
+      ({{ ui.practiceNotificationSummary?.['emailWhatsApp'] ? 'stub' : 'stub' }}).
+    </p>
+    <ul class="member-list">
+      <li *ngFor="let n of ui.practiceNotifications">
+        <strong>{{ n['eventType'] }}</strong>
+        <span class="muted">{{ n['title'] }} · {{ n['status'] }}</span>
+        <span class="row wrap" *ngIf="n['status'] === 'UNREAD'">
+          <button type="button" class="btn ghost" (click)="ui.markPracticeNotificationRead($any(n['id']))">Read</button>
+          <button type="button" class="btn ghost" (click)="ui.dismissPracticeNotification($any(n['id']))">Dismiss</button>
+        </span>
+      </li>
+      <li *ngIf="!ui.practiceNotifications.length" class="muted">No notifications yet.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel" style="margin-top: 1rem">
+  <div class="row between wrap">
+    <h2>Document requests</h2>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.documentRequestFilterStatus" name="drStatus" (ngModelChange)="ui.loadPracticeDocumentRequests()">
+        <option value="">All statuses</option>
+        <option *ngFor="let s of ui.practiceDocumentRequestStatuses" [ngValue]="s">{{ s }}</option>
+      </select>
+      <button type="button" class="btn" (click)="ui.loadPracticeDocumentRequests()">Refresh</button>
+    </div>
+  </div>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Id</th>
+        <th>Title</th>
+        <th>Client</th>
+        <th>FY</th>
+        <th>Status</th>
+        <th>Received</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let r of ui.practiceDocumentRequests">
+        <td>{{ r['id'] }}</td>
+        <td>{{ r['title'] }}</td>
+        <td>{{ r['accountId'] }}</td>
+        <td>{{ r['fiscalYear'] || '—' }}</td>
+        <td>{{ r['status'] }}</td>
+        <td>{{ r['receivedCount'] || 0 }}</td>
+        <td class="row wrap">
+          <button type="button" class="btn ghost" (click)="ui.transitionPracticeDocumentRequest($any(r['id']), 'RECEIVED')">
+            Received
+          </button>
+          <button type="button" class="btn ghost" (click)="ui.transitionPracticeDocumentRequest($any(r['id']), 'VERIFIED')">
+            Verify
+          </button>
+          <button type="button" class="btn ghost" (click)="ui.transitionPracticeDocumentRequest($any(r['id']), 'REJECTED')">
+            Reject
+          </button>
+        </td>
+      </tr>
+      <tr *ngIf="!ui.practiceDocumentRequests.length">
+        <td colspan="7" class="muted">No document requests yet.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>

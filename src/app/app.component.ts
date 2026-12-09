@@ -268,6 +268,45 @@ export class AppComponent implements OnInit, OnDestroy {
   practiceComplianceCalendar: Record<string, unknown> | null = null;
   practiceComplianceEvents: Record<string, unknown>[] = [];
   practiceReminders: Record<string, unknown>[] = [];
+  practiceDocumentCategories: Record<string, unknown>[] = [];
+  practiceDocumentFolders: Record<string, unknown>[] = [];
+  practiceDocuments: Record<string, unknown>[] = [];
+  practiceDocumentRequests: Record<string, unknown>[] = [];
+  practiceCommunications: Record<string, unknown>[] = [];
+  practiceNotifications: Record<string, unknown>[] = [];
+  practiceNotificationSummary: Record<string, unknown> | null = null;
+  practiceDocumentVersions: Record<string, unknown>[] = [];
+  readonly practiceDocumentRequestStatuses = [
+    'REQUESTED',
+    'PARTIALLY_RECEIVED',
+    'RECEIVED',
+    'VERIFIED',
+    'REJECTED',
+  ];
+  readonly practiceCommChannels = ['CALL', 'MEETING', 'NOTE', 'FOLLOW_UP', 'EMAIL_STUB', 'WHATSAPP_STUB'];
+  documentRequestFilterStatus = '';
+  documentRequestForm = {
+    title: '',
+    accountId: null as number | null,
+    fiscalYear: '',
+    dueDate: '',
+    description: '',
+  };
+  documentUploadForm = {
+    title: '',
+    fileName: 'note.txt',
+    textContent: '',
+    folderId: null as number | null,
+    documentRequestId: null as number | null,
+    fiscalYear: '',
+  };
+  communicationForm = {
+    channel: 'NOTE',
+    direction: 'INTERNAL',
+    subject: '',
+    body: '',
+    followUpAt: '',
+  };
   assignmentFilterStatus = '';
   taskFilterStatus = '';
   assignmentForm = {
@@ -302,6 +341,7 @@ export class AppComponent implements OnInit, OnDestroy {
     | 'compliance'
     | 'finance'
     | 'documents'
+    | 'communications'
     | 'timeline'
     | 'erp' = 'overview';
   accountSummary: Record<string, unknown> | null = null;
@@ -854,6 +894,18 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadPracticeComplianceItems();
       this.loadPracticeComplianceCalendar();
       this.loadPracticeReminders();
+    } else if (m === 'documents') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Documents desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticeDocumentCategories();
+      this.loadPracticeDocumentRequests();
+      this.loadPracticeNotifications();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
     } else if (m === 'campaigns') {
       this.loadCampaigns();
     } else if (m === 'ops') {
@@ -1304,6 +1356,8 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadPracticeSubscriptions(account.id);
       this.loadPracticeCatalogue();
       this.loadPracticeAssignments(account.id);
+      this.loadPracticeClientDocuments(account.id);
+      this.documentRequestForm.accountId = account.id;
     }
   }
 
@@ -1316,6 +1370,11 @@ export class AppComponent implements OnInit, OnDestroy {
     this.accountPolicies = [];
     this.practiceSubscriptions = [];
     this.practiceAssignments = [];
+    this.practiceDocuments = [];
+    this.practiceDocumentFolders = [];
+    this.practiceDocumentRequests = [];
+    this.practiceCommunications = [];
+    this.practiceDocumentVersions = [];
   }
 
   loadAccountDetail(accountId: number): void {
@@ -1329,6 +1388,18 @@ export class AppComponent implements OnInit, OnDestroy {
         const assignments = s?.['assignments'];
         if (Array.isArray(assignments)) {
           this.practiceAssignments = assignments as Record<string, unknown>[];
+        }
+        const docs = s?.['documents'];
+        if (Array.isArray(docs)) {
+          this.practiceDocuments = docs as Record<string, unknown>[];
+        }
+        const reqs = s?.['documentRequests'];
+        if (Array.isArray(reqs)) {
+          this.practiceDocumentRequests = reqs as Record<string, unknown>[];
+        }
+        const comms = s?.['communications'];
+        if (Array.isArray(comms)) {
+          this.practiceCommunications = comms as Record<string, unknown>[];
         }
         this.uiChange.notify();
       },
@@ -1940,6 +2011,323 @@ export class AppComponent implements OnInit, OnDestroy {
         this.busy = false;
         this.setError(err, 'Process reminders failed');
       },
+    });
+  }
+
+  loadPracticeDocumentCategories(): void {
+    this.api.listPracticeDocumentCategories().subscribe({
+      next: (rows) => {
+        this.practiceDocumentCategories = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceDocumentCategories = [];
+      },
+    });
+  }
+
+  seedPracticeDocumentCategories(): void {
+    this.busy = true;
+    this.api.seedPracticeDocumentCategories().subscribe({
+      next: (rows) => {
+        this.busy = false;
+        this.practiceDocumentCategories = rows || [];
+        this.message = 'Document categories seeded';
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Seed document categories failed');
+      },
+    });
+  }
+
+  loadPracticeClientDocuments(accountId: number): void {
+    this.api.listPracticeDocuments({ accountId }).subscribe({
+      next: (rows) => {
+        this.practiceDocuments = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceDocuments = [];
+      },
+    });
+    this.api.listPracticeDocumentFolders(accountId).subscribe({
+      next: (rows) => {
+        this.practiceDocumentFolders = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceDocumentFolders = [];
+      },
+    });
+    this.api.listPracticeDocumentRequests(accountId).subscribe({
+      next: (rows) => {
+        this.practiceDocumentRequests = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        /* desk may own firm-wide list */
+      },
+    });
+    this.api.listPracticeCommunications(accountId).subscribe({
+      next: (rows) => {
+        this.practiceCommunications = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceCommunications = [];
+      },
+    });
+  }
+
+  ensurePracticeClientFolders(): void {
+    const accountId = this.selectedAccount?.id;
+    if (!accountId) {
+      return;
+    }
+    this.busy = true;
+    this.api.ensurePracticeFyFolders(accountId, this.documentUploadForm.fiscalYear || undefined).subscribe({
+      next: (res) => {
+        this.busy = false;
+        const folders = res?.['folders'];
+        this.practiceDocumentFolders = Array.isArray(folders)
+          ? (folders as Record<string, unknown>[])
+          : [];
+        this.message = `FY folders ready (${res?.['fiscalYear'] || ''})`;
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Ensure FY folders failed');
+      },
+    });
+  }
+
+  uploadPracticeDocumentNote(): void {
+    const accountId = this.selectedAccount?.id;
+    if (!accountId || !this.documentUploadForm.textContent.trim()) {
+      this.error = 'Select a client and enter document text';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .uploadPracticeDocumentJson({
+        accountId,
+        title: this.documentUploadForm.title || this.documentUploadForm.fileName,
+        fileName: this.documentUploadForm.fileName || 'note.txt',
+        textContent: this.documentUploadForm.textContent,
+        contentType: 'text/plain',
+        folderId: this.documentUploadForm.folderId,
+        documentRequestId: this.documentUploadForm.documentRequestId,
+        fiscalYear: this.documentUploadForm.fiscalYear || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Document uploaded (private vault)';
+          this.documentUploadForm.textContent = '';
+          this.loadPracticeClientDocuments(accountId);
+          this.loadAccountDetail(accountId);
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Upload document failed');
+        },
+      });
+  }
+
+  loadPracticeDocumentVersions(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.api.listPracticeDocumentVersions(n).subscribe({
+      next: (rows) => {
+        this.practiceDocumentVersions = rows || [];
+        this.uiChange.notify();
+      },
+      error: (err) => this.setError(err, 'Load versions failed'),
+    });
+  }
+
+  openPracticeDocumentDownload(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    window.open(this.api.practiceDocumentDownloadUrl(n), '_blank');
+  }
+
+  openPracticeDocumentPreview(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    window.open(this.api.practiceDocumentPreviewUrl(n), '_blank');
+  }
+
+  loadPracticeDocumentRequests(): void {
+    this.api
+      .listPracticeDocumentRequests(undefined, this.documentRequestFilterStatus || undefined)
+      .subscribe({
+        next: (rows) => {
+          this.practiceDocumentRequests = rows || [];
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceDocumentRequests = [];
+        },
+      });
+  }
+
+  createPracticeDocumentRequest(): void {
+    const f = this.documentRequestForm;
+    if (!f.title.trim() || !f.accountId) {
+      this.error = 'Title and account id required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeDocumentRequest({
+        title: f.title.trim(),
+        accountId: f.accountId,
+        fiscalYear: f.fiscalYear || undefined,
+        dueDate: f.dueDate || undefined,
+        description: f.description || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Document request created';
+          this.documentRequestForm = {
+            title: '',
+            accountId: f.accountId,
+            fiscalYear: '',
+            dueDate: '',
+            description: '',
+          };
+          this.loadPracticeDocumentRequests();
+          this.loadPracticeNotifications();
+          if (this.selectedAccount?.id === f.accountId) {
+            this.loadPracticeClientDocuments(f.accountId);
+          }
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create document request failed');
+        },
+      });
+  }
+
+  transitionPracticeDocumentRequest(id: unknown, status: string): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api
+      .transitionPracticeDocumentRequest(n, {
+        status,
+        verifiedBy: status === 'VERIFIED' ? 'desk' : undefined,
+        rejectionReason: status === 'REJECTED' ? 'Incomplete pack' : undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = `Request → ${status}`;
+          this.loadPracticeDocumentRequests();
+          this.loadPracticeNotifications();
+          if (this.selectedAccount?.id) {
+            this.loadPracticeClientDocuments(this.selectedAccount.id);
+          }
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Transition request failed');
+        },
+      });
+  }
+
+  createPracticeCommunication(): void {
+    const accountId = this.selectedAccount?.id;
+    if (!accountId) {
+      this.error = 'Select a client first';
+      return;
+    }
+    const f = this.communicationForm;
+    this.busy = true;
+    this.api
+      .createPracticeCommunication({
+        accountId,
+        channel: f.channel,
+        direction: f.direction,
+        subject: f.subject || undefined,
+        body: f.body || undefined,
+        followUpAt: f.followUpAt ? new Date(f.followUpAt).toISOString() : undefined,
+        createdBy: 'desk',
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Communication logged';
+          this.communicationForm = {
+            channel: 'NOTE',
+            direction: 'INTERNAL',
+            subject: '',
+            body: '',
+            followUpAt: '',
+          };
+          this.loadPracticeClientDocuments(accountId);
+          this.loadPracticeNotifications();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Log communication failed');
+        },
+      });
+  }
+
+  loadPracticeNotifications(): void {
+    this.api.listPracticeNotifications().subscribe({
+      next: (rows) => {
+        this.practiceNotifications = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceNotifications = [];
+      },
+    });
+    this.api.practiceNotificationSummary().subscribe({
+      next: (s) => {
+        this.practiceNotificationSummary = s || null;
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceNotificationSummary = null;
+      },
+    });
+  }
+
+  markPracticeNotificationRead(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.api.markPracticeNotificationRead(n).subscribe({
+      next: () => this.loadPracticeNotifications(),
+      error: (err) => this.setError(err, 'Mark read failed'),
+    });
+  }
+
+  dismissPracticeNotification(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.api.dismissPracticeNotification(n).subscribe({
+      next: () => this.loadPracticeNotifications(),
+      error: (err) => this.setError(err, 'Dismiss failed'),
     });
   }
 

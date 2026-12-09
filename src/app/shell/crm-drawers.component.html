@@ -666,6 +666,15 @@
     <button type="button" class="btn" [class.primary]="ui.accountTab === 'documents'" (click)="ui.accountTab = 'documents'">
       Docs
     </button>
+    <button
+      *ngIf="ui.isPracticeFirm()"
+      type="button"
+      class="btn"
+      [class.primary]="ui.accountTab === 'communications'"
+      (click)="ui.accountTab = 'communications'"
+    >
+      Comms
+    </button>
     <button type="button" class="btn" [class.primary]="ui.accountTab === 'erp'" (click)="ui.accountTab = 'erp'">
       ERP
     </button>
@@ -831,7 +840,99 @@
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'documents'">
-    <p class="hint">Document vault and client requests arrive in Phase 4. Tab is wired for Client 360.</p>
+    <p class="hint" *ngIf="!ui.isPracticeFirm()">Document vault is for CA/CS practice workspaces.</p>
+    <ng-container *ngIf="ui.isPracticeFirm()">
+      <div class="row wrap" style="margin-bottom: 0.75rem">
+        <button type="button" class="btn" (click)="ui.ensurePracticeClientFolders()">Ensure FY folders</button>
+        <button type="button" class="btn ghost" (click)="ui.seedPracticeDocumentCategories()">Seed categories</button>
+        <button type="button" class="btn ghost" (click)="ui.loadPracticeClientDocuments(acct.id)">Refresh</button>
+        <button type="button" class="btn" (click)="ui.setModule('documents')">Open Docs desk</button>
+      </div>
+      <section>
+        <h3>Folders</h3>
+        <ul class="member-list">
+          <li *ngFor="let f of ui.practiceDocumentFolders">
+            <strong>{{ f['name'] }}</strong>
+            <span class="muted">FY {{ f['fiscalYear'] }} · #{{ f['id'] }}</span>
+          </li>
+          <li *ngIf="!ui.practiceDocumentFolders.length" class="muted">No folders yet — ensure FY folders.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Upload note (private vault)</h3>
+        <form class="form" (ngSubmit)="ui.uploadPracticeDocumentNote()">
+          <label>Title <input [(ngModel)]="ui.documentUploadForm.title" name="docTitle" /></label>
+          <label>File name <input [(ngModel)]="ui.documentUploadForm.fileName" name="docFile" /></label>
+          <label>Folder id <input type="number" [(ngModel)]="ui.documentUploadForm.folderId" name="docFolder" /></label>
+          <label>Request id <input type="number" [(ngModel)]="ui.documentUploadForm.documentRequestId" name="docReq" /></label>
+          <label>Content * <textarea required [(ngModel)]="ui.documentUploadForm.textContent" name="docText" rows="3"></textarea></label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Upload</button>
+        </form>
+      </section>
+      <section>
+        <h3>Documents</h3>
+        <ul class="member-list">
+          <li *ngFor="let d of ui.practiceDocuments">
+            <strong>{{ d['title'] }}</strong>
+            <span class="muted">v{{ d['currentVersion'] }} · {{ d['fileName'] }} · {{ d['sizeBytes'] || 0 }} B</span>
+            <span class="row wrap">
+              <button type="button" class="btn ghost" (click)="ui.openPracticeDocumentPreview($any(d['id']))">Preview</button>
+              <button type="button" class="btn ghost" (click)="ui.openPracticeDocumentDownload($any(d['id']))">Download</button>
+              <button type="button" class="btn ghost" (click)="ui.loadPracticeDocumentVersions($any(d['id']))">Versions</button>
+            </span>
+          </li>
+          <li *ngIf="!ui.practiceDocuments.length" class="muted">No documents yet.</li>
+        </ul>
+        <ul class="member-list" *ngIf="ui.practiceDocumentVersions.length">
+          <li *ngFor="let v of ui.practiceDocumentVersions">
+            <span class="muted">v{{ v['versionNo'] }} · {{ v['fileName'] }} · {{ v['createdAt'] }}</span>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h3>Requests</h3>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.practiceDocumentRequests">
+            <strong>{{ r['title'] }}</strong>
+            <span class="muted">{{ r['status'] }} · received {{ r['receivedCount'] || 0 }}</span>
+          </li>
+          <li *ngIf="!ui.practiceDocumentRequests.length" class="muted">No requests for this client.</li>
+        </ul>
+      </section>
+    </ng-container>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'communications' && ui.isPracticeFirm()">
+    <form class="form" (ngSubmit)="ui.createPracticeCommunication()" style="margin-bottom: 1rem">
+      <div class="row wrap">
+        <label>
+          Channel
+          <select [(ngModel)]="ui.communicationForm.channel" name="commCh">
+            <option *ngFor="let c of ui.practiceCommChannels" [ngValue]="c">{{ c }}</option>
+          </select>
+        </label>
+        <label>
+          Direction
+          <select [(ngModel)]="ui.communicationForm.direction" name="commDir">
+            <option value="INTERNAL">INTERNAL</option>
+            <option value="INBOUND">INBOUND</option>
+            <option value="OUTBOUND">OUTBOUND</option>
+          </select>
+        </label>
+        <label>Follow-up <input type="datetime-local" [(ngModel)]="ui.communicationForm.followUpAt" name="commFu" /></label>
+      </div>
+      <label>Subject <input [(ngModel)]="ui.communicationForm.subject" name="commSub" /></label>
+      <label>Notes <textarea [(ngModel)]="ui.communicationForm.body" name="commBody" rows="3"></textarea></label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Log communication</button>
+    </form>
+    <ul class="member-list">
+      <li *ngFor="let c of ui.practiceCommunications">
+        <strong>{{ c['channel'] }}</strong>
+        <span class="muted">{{ c['direction'] }} · {{ c['subject'] || '—' }} · {{ c['occurredAt'] }}</span>
+        <p *ngIf="c['body']">{{ c['body'] }}</p>
+      </li>
+      <li *ngIf="!ui.practiceCommunications.length" class="muted">No communications logged.</li>
+    </ul>
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'erp'">
