@@ -21,4 +21,10 @@ export class AccountsDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'accounts');
   }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    // Always reload when the Clients desk mounts (OnPush can miss a prior notify).
+    this.ui.loadAccounts();
+  }
 }

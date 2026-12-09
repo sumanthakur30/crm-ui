@@ -307,6 +307,8 @@ export class AppComponent implements OnInit, OnDestroy {
   portalDocumentRequests: Record<string, unknown>[] = [];
   clientBranchFilterId: number | null = null;
   partnerMineOnly = false;
+  /** Clients desk search (name / PAN / GSTIN / phone / trade name). */
+  accountListQuery = '';
   aiSearchQ = '';
   aiSearchResult: Record<string, unknown> | null = null;
   aiSummarizeAccountId: number | null = null;
@@ -1487,6 +1489,24 @@ export class AppComponent implements OnInit, OnDestroy {
     return this.accounts.find((a) => a.id === id)?.name || `#${id}`;
   }
 
+  filteredAccounts(): CrmAccount[] {
+    const q = (this.accountListQuery || '').trim().toLowerCase();
+    if (!q) {
+      return this.accounts;
+    }
+    return this.accounts.filter((a) => {
+      const hay = [a.name, a.tradeName, a.pan, a.gstin, a.phone, a.email, a.entityType, a.clientStatus]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  notifyUi(): void {
+    this.uiChange.notify();
+  }
+
   loadAccounts(): void {
     this.api
       .listAccounts({
@@ -1495,7 +1515,7 @@ export class AppComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (list) => {
-          this.accounts = list || [];
+          this.accounts = Array.isArray(list) ? list : [];
           if (this.selectedAccount) {
             const fresh = this.accounts.find((a) => a.id === this.selectedAccount!.id);
             this.selectedAccount = fresh || null;

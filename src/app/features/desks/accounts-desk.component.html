@@ -1,118 +1,80 @@
-<div class="grid-2">
-      <section class="panel">
-        <h2>Create account</h2>
-        <form class="form" (ngSubmit)="ui.createAccount()">
-          <label>Name * <input required [(ngModel)]="ui.accountForm.name" name="aName" placeholder="Acme Pvt Ltd" /></label>
-          <label>Trade name <input [(ngModel)]="ui.accountForm.tradeName" name="aTrade" /></label>
-          <div class="row wrap">
-            <label
-              >Entity type
-              <select [(ngModel)]="ui.accountForm.entityType" name="aEntity">
-                <option *ngFor="let t of ui.practiceEntityTypes" [ngValue]="t">{{ t }}</option>
-              </select>
-            </label>
-            <label
-              >Status
-              <select [(ngModel)]="ui.accountForm.clientStatus" name="aStatus">
-                <option *ngFor="let s of ui.practiceClientStatuses" [ngValue]="s">{{ s }}</option>
-              </select>
-            </label>
-          </div>
-          <div class="row wrap">
-            <label>PAN <input [(ngModel)]="ui.accountForm.pan" name="aPan" /></label>
-            <label>TAN <input [(ngModel)]="ui.accountForm.tan" name="aTan" /></label>
-          </div>
-          <div class="row wrap">
-            <label>CIN <input [(ngModel)]="ui.accountForm.cin" name="aCin" /></label>
-            <label>LLPIN <input [(ngModel)]="ui.accountForm.llpin" name="aLlpin" /></label>
-          </div>
-          <label>GSTIN <input [(ngModel)]="ui.accountForm.gstin" name="aGstin" /></label>
-          <div class="row wrap">
-            <label>Phone <input [(ngModel)]="ui.accountForm.phone" name="aPhone" /></label>
-            <label>Email <input type="email" [(ngModel)]="ui.accountForm.email" name="aEmail" /></label>
-          </div>
-          <div class="row wrap">
-            <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
-            <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
-          </div>
-          <div class="row wrap" *ngIf="ui.isPracticeFirm()">
-            <label
-              >Partner owner user id
-              <input [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner" placeholder="partner user id"
-            /></label>
-            <label
-              >Branch
-              <select [(ngModel)]="ui.accountForm.branchId" name="aBranch">
-                <option [ngValue]="null">—</option>
-                <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">
-                  {{ b['code'] }} — {{ b['name'] }}
-                </option>
-              </select>
-            </label>
-          </div>
-          <button type="submit" class="btn primary" [disabled]="ui.busy">Save client</button>
-        </form>
-      </section>
-      <section class="panel">
-        <h2>Add contact</h2>
-        <p class="hint" *ngIf="!ui.selectedAccount">Select an account from the list below.</p>
-        <form class="form" *ngIf="ui.selectedAccount as acct" (ngSubmit)="ui.createContact()">
-          <p class="hint">Under <strong>{{ acct.name }}</strong></p>
-          <label>Name * <input required [(ngModel)]="ui.contactForm.displayName" name="ctName" /></label>
-          <label>Title <input [(ngModel)]="ui.contactForm.title" name="ctTitle" placeholder="Purchase Manager" /></label>
-          <label>Phone <input [(ngModel)]="ui.contactForm.phone" name="ctPhone" /></label>
-          <label>Email <input type="email" [(ngModel)]="ui.contactForm.email" name="ctEmail" /></label>
-          <button type="submit" class="btn primary" [disabled]="ui.busy">Save contact</button>
-        </form>
-      </section>
-    </div>
-    <div class="grid-2">
-      <section class="panel">
-        <h2>Clients / Accounts</h2>
-        <div class="row wrap" *ngIf="ui.isPracticeFirm()" style="margin-bottom: 0.5rem">
+<section class="panel">
+      <div class="row between" style="align-items: flex-end; margin-bottom: 0.65rem">
+        <div>
+          <h2 style="margin-bottom: 0.25rem">{{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}</h2>
+          <p class="hint" style="margin: 0">
+            {{ ui.accounts.length }} loaded
+            <span *ngIf="ui.accountListQuery.trim()">· filtered {{ ui.filteredAccounts().length }}</span>
+            — click a row for contacts / 360
+          </p>
+        </div>
+        <button type="button" class="btn" (click)="ui.loadAccounts()" [disabled]="ui.busy">Refresh</button>
+      </div>
+      <div class="row wrap" style="margin-bottom: 0.65rem">
+        <label style="flex: 1; min-width: 14rem">
+          Search
+          <input
+            [(ngModel)]="ui.accountListQuery"
+            name="acctSearch"
+            placeholder="Name, PAN, GSTIN, phone…"
+            (ngModelChange)="ui.notifyUi()"
+          />
+        </label>
+        <ng-container *ngIf="ui.isPracticeFirm()">
           <label>
-            Branch filter
+            Branch
             <select [(ngModel)]="ui.clientBranchFilterId" name="acctBrFilt" (ngModelChange)="ui.loadAccounts()">
               <option [ngValue]="null">All</option>
               <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">{{ b['code'] }}</option>
             </select>
           </label>
-          <label class="row" style="align-items: center; gap: 0.35rem">
+          <label class="row" style="align-items: center; gap: 0.35rem; min-width: auto">
             <input type="checkbox" [(ngModel)]="ui.partnerMineOnly" name="acctMine" (ngModelChange)="ui.loadAccounts()" />
             My partner clients
           </label>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Entity</th>
-                <th>Status</th>
-                <th>GSTIN</th>
-                <th>Phone</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let a of ui.accounts; trackBy: ui.trackById"
-                class="clickable"
-                [class.selected]="ui.selectedAccount?.id === a.id"
-                (click)="ui.selectAccount(a)"
-              >
-                <td>{{ a.name }}</td>
-                <td class="muted">{{ a.entityType || '—' }}</td>
-                <td>{{ a.clientStatus || '—' }}</td>
-                <td class="muted">{{ a.gstin || '—' }}</td>
-                <td>{{ a.phone || '—' }}</td>
-              </tr>
-              <tr *ngIf="!ui.accounts.length">
-                <td colspan="5" class="muted">No clients yet — create a Client Master record.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+        </ng-container>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Entity</th>
+              <th>Status</th>
+              <th>PAN</th>
+              <th>GSTIN</th>
+              <th>Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let a of ui.filteredAccounts(); trackBy: ui.trackById"
+              class="clickable"
+              [class.selected]="ui.selectedAccount?.id === a.id"
+              (click)="ui.selectAccount(a)"
+            >
+              <td>
+                <strong>{{ a.name }}</strong>
+                <div class="muted" *ngIf="a.tradeName">{{ a.tradeName }}</div>
+              </td>
+              <td class="muted">{{ a.entityType || '—' }}</td>
+              <td>{{ a.clientStatus || '—' }}</td>
+              <td class="muted">{{ a.pan || '—' }}</td>
+              <td class="muted">{{ a.gstin || '—' }}</td>
+              <td>{{ a.phone || '—' }}</td>
+            </tr>
+            <tr *ngIf="!ui.filteredAccounts().length">
+              <td colspan="6" class="muted">
+                <span *ngIf="ui.accounts.length">No match for “{{ ui.accountListQuery }}”.</span>
+                <span *ngIf="!ui.accounts.length">No clients yet — use Create below, then Refresh.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid-2">
       <section class="panel">
         <h2>Contacts {{ ui.selectedAccount ? '· ' + ui.selectedAccount.name : '' }}</h2>
         <div class="table-wrap" *ngIf="ui.selectedAccount; else pickAccount">
@@ -139,7 +101,74 @@
           </table>
         </div>
         <ng-template #pickAccount>
-          <p class="hint">Select an account to view hierarchy contacts and 360 summary.</p>
+          <p class="hint">Select a client in the list above to view contacts and open 360.</p>
         </ng-template>
       </section>
+      <section class="panel">
+        <h2>Add contact</h2>
+        <p class="hint" *ngIf="!ui.selectedAccount">Select a client from the list above first.</p>
+        <form class="form" *ngIf="ui.selectedAccount as acct" (ngSubmit)="ui.createContact()">
+          <p class="hint">Under <strong>{{ acct.name }}</strong></p>
+          <label>Name * <input required [(ngModel)]="ui.contactForm.displayName" name="ctName" /></label>
+          <label>Title <input [(ngModel)]="ui.contactForm.title" name="ctTitle" placeholder="Purchase Manager" /></label>
+          <label>Phone <input [(ngModel)]="ui.contactForm.phone" name="ctPhone" /></label>
+          <label>Email <input type="email" [(ngModel)]="ui.contactForm.email" name="ctEmail" /></label>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Save contact</button>
+        </form>
+      </section>
     </div>
+
+    <section class="panel">
+      <h2>Create {{ ui.isPracticeFirm() ? 'client' : 'account' }}</h2>
+      <form class="form" (ngSubmit)="ui.createAccount()">
+        <label>Name * <input required [(ngModel)]="ui.accountForm.name" name="aName" placeholder="Acme Pvt Ltd" /></label>
+        <label>Trade name <input [(ngModel)]="ui.accountForm.tradeName" name="aTrade" /></label>
+        <div class="row wrap">
+          <label
+            >Entity type
+            <select [(ngModel)]="ui.accountForm.entityType" name="aEntity">
+              <option *ngFor="let t of ui.practiceEntityTypes" [ngValue]="t">{{ t }}</option>
+            </select>
+          </label>
+          <label
+            >Status
+            <select [(ngModel)]="ui.accountForm.clientStatus" name="aStatus">
+              <option *ngFor="let s of ui.practiceClientStatuses" [ngValue]="s">{{ s }}</option>
+            </select>
+          </label>
+        </div>
+        <div class="row wrap">
+          <label>PAN <input [(ngModel)]="ui.accountForm.pan" name="aPan" /></label>
+          <label>TAN <input [(ngModel)]="ui.accountForm.tan" name="aTan" /></label>
+        </div>
+        <div class="row wrap">
+          <label>CIN <input [(ngModel)]="ui.accountForm.cin" name="aCin" /></label>
+          <label>LLPIN <input [(ngModel)]="ui.accountForm.llpin" name="aLlpin" /></label>
+        </div>
+        <label>GSTIN <input [(ngModel)]="ui.accountForm.gstin" name="aGstin" /></label>
+        <div class="row wrap">
+          <label>Phone <input [(ngModel)]="ui.accountForm.phone" name="aPhone" /></label>
+          <label>Email <input type="email" [(ngModel)]="ui.accountForm.email" name="aEmail" /></label>
+        </div>
+        <div class="row wrap">
+          <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
+          <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
+        </div>
+        <div class="row wrap" *ngIf="ui.isPracticeFirm()">
+          <label
+            >Partner owner user id
+            <input [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner" placeholder="partner user id"
+          /></label>
+          <label
+            >Branch
+            <select [(ngModel)]="ui.accountForm.branchId" name="aBranch">
+              <option [ngValue]="null">—</option>
+              <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">
+                {{ b['code'] }} — {{ b['name'] }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" class="btn primary" [disabled]="ui.busy">Save client</button>
+      </form>
+    </section>
