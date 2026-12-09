@@ -1,0 +1,268 @@
+<div class="row wrap" style="margin-bottom: 0.75rem">
+  <button type="button" class="btn" (click)="ui.loadPracticeMisDesk()">Refresh</button>
+  <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.exportPracticeMis('profitability')">
+    Export profitability CSV
+  </button>
+  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('timesheets')">
+    Export timesheets
+  </button>
+  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('exceptions')">
+    Export exceptions
+  </button>
+  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('workload')">
+    Export workload
+  </button>
+  <span class="muted">Cost = APPROVED billable hours × employee cost rate (default ₹500/hr)</span>
+</div>
+
+<div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.practiceExceptions as ex">
+  <article class="panel compact">
+    <h3>Exceptions</h3>
+    <p>{{ $any(ex['counts'])?.total || 0 }} open</p>
+    <p class="muted">
+      Tasks {{ $any(ex['counts'])?.overdueTasks || 0 }} · Docs {{ $any(ex['counts'])?.missingDocs || 0 }} · Unpaid
+      {{ $any(ex['counts'])?.unpaidInvoices || 0 }} · Compliance {{ $any(ex['counts'])?.complianceRisks || 0 }}
+    </p>
+  </article>
+  <article class="panel compact" *ngIf="ui.practiceProfitability as p">
+    <h3>Profitability (period)</h3>
+    <p>₹ {{ $any(p['totals'])?.profit || 0 }}</p>
+    <p class="muted">
+      Rev ₹{{ $any(p['totals'])?.revenue || 0 }} · Cost ₹{{ $any(p['totals'])?.labourCost || 0 }} · Hours
+      {{ $any(p['totals'])?.hours || 0 }}
+    </p>
+  </article>
+  <article class="panel compact" *ngIf="ui.practicePartnerBriefing as b">
+    <h3>Partner briefing</h3>
+    <p>
+      Deadlines {{ $any(b['summary'])?.deadlinesToday || 0 }} · Approvals
+      {{ $any(b['summary'])?.approvalsPending || 0 }}
+    </p>
+    <p class="muted">
+      Overload {{ $any(b['summary'])?.teamOverloaded || 0 }} · Collections due ₹{{
+        $any(b['summary'])?.collectionsDueTotal || 0
+      }}
+    </p>
+  </article>
+</div>
+
+<div class="grid-2">
+  <section class="panel">
+    <h2>Add employee</h2>
+    <form class="form" (ngSubmit)="ui.createPracticeEmployee()">
+      <div class="row wrap">
+        <label>Name * <input required [(ngModel)]="ui.employeeForm.displayName" name="empName" /></label>
+        <label>User id <input [(ngModel)]="ui.employeeForm.userId" name="empUser" placeholder="auth user id" /></label>
+        <label>
+          Role
+          <select [(ngModel)]="ui.employeeForm.roleCode" name="empRole">
+            <option *ngFor="let r of ui.practiceEmployeeRoles" [value]="r">{{ r }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="row wrap">
+        <label>Email <input [(ngModel)]="ui.employeeForm.email" name="empEmail" /></label>
+        <label
+          >Skills <input [(ngModel)]="ui.employeeForm.skills" name="empSkills" placeholder="GST, ROC, Audit"
+        /></label>
+        <label
+          >Cost ₹/hr
+          <input type="number" step="0.01" [(ngModel)]="ui.employeeForm.costRatePerHour" name="empCost"
+        /></label>
+        <label
+          >Capacity hrs/wk
+          <input type="number" step="0.5" [(ngModel)]="ui.employeeForm.capacityHoursWeek" name="empCap"
+        /></label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save employee</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Log timesheet</h2>
+    <form class="form" (ngSubmit)="ui.createPracticeTimesheet()">
+      <div class="row wrap">
+        <label>
+          Employee *
+          <select required [(ngModel)]="ui.timesheetForm.employeeId" name="tsEmp">
+            <option [ngValue]="null">Select</option>
+            <option *ngFor="let e of ui.practiceEmployees" [ngValue]="e['id']">{{ e['displayName'] }}</option>
+          </select>
+        </label>
+        <label>
+          Client *
+          <select required [(ngModel)]="ui.timesheetForm.accountId" name="tsAcct">
+            <option [ngValue]="null">Select</option>
+            <option *ngFor="let a of ui.accounts" [ngValue]="a.id">{{ a.name }} (#{{ a.id }})</option>
+          </select>
+        </label>
+        <label>Date <input type="date" [(ngModel)]="ui.timesheetForm.workDate" name="tsDate" /></label>
+        <label>Hours * <input type="number" step="0.25" required [(ngModel)]="ui.timesheetForm.hours" name="tsHrs" /></label>
+      </div>
+      <div class="row wrap">
+        <label
+          >Assignment id
+          <input type="number" [(ngModel)]="ui.timesheetForm.assignmentId" name="tsAsg"
+        /></label>
+        <label>
+          Billable
+          <input type="checkbox" [(ngModel)]="ui.timesheetForm.billable" name="tsBill" />
+        </label>
+        <label>Description <input [(ngModel)]="ui.timesheetForm.description" name="tsDesc" /></label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save draft</button>
+    </form>
+  </section>
+</div>
+
+<div class="grid-2" style="margin-top: 0.75rem">
+  <section class="panel">
+    <div class="row between wrap">
+      <h2>Team workload</h2>
+      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.suggestPracticeAssignee()">
+        Suggest assignee
+      </button>
+    </div>
+    <p class="hint" *ngIf="ui.practiceAssigneeSuggestion as s">
+      Top: {{ $any(s['top'])?.displayName || '—' }} (score {{ $any(s['top'])?.score || '—' }}) —
+      {{ $any(s['top'])?.rationale || '' }}
+    </p>
+    <ul class="member-list">
+      <li *ngFor="let e of ui.practiceWorkload">
+        <strong>{{ e['displayName'] }}</strong>
+        <span class="badge">{{ e['roleCode'] }}</span>
+        <span class="badge warn" *ngIf="e['overloaded']">overloaded</span>
+        <span class="muted"
+          >Open A {{ e['openAssignments'] }} · T {{ e['openTasks'] }} · {{ e['hoursThisWeek'] }}/{{
+            e['capacityHoursWeek']
+          }}h ({{ e['utilizationPct'] }}%)</span
+        >
+      </li>
+      <li *ngIf="!ui.practiceWorkload.length" class="muted">No employees yet.</li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Timesheets</h2>
+    <ul class="member-list">
+      <li *ngFor="let t of ui.practiceTimesheets">
+        <strong>#{{ t['id'] }}</strong>
+        <span class="badge">{{ t['status'] }}</span>
+        <span class="muted"
+          >{{ $any(t['employee'])?.displayName || t['employeeId'] }} · client #{{ t['accountId'] }} ·
+          {{ t['workDate'] }} · {{ t['hours'] }}h</span
+        >
+        <button
+          type="button"
+          class="btn"
+          *ngIf="t['status'] === 'DRAFT' || t['status'] === 'REJECTED'"
+          [disabled]="ui.busy"
+          (click)="ui.submitPracticeTimesheet(+$any(t['id']))"
+        >
+          Submit
+        </button>
+        <button
+          type="button"
+          class="btn"
+          *ngIf="t['status'] === 'SUBMITTED'"
+          [disabled]="ui.busy"
+          (click)="ui.approvePracticeTimesheet(+$any(t['id']))"
+        >
+          Approve
+        </button>
+        <button
+          type="button"
+          class="btn ghost"
+          *ngIf="t['status'] === 'SUBMITTED'"
+          [disabled]="ui.busy"
+          (click)="ui.rejectPracticeTimesheet(+$any(t['id']))"
+        >
+          Reject
+        </button>
+      </li>
+      <li *ngIf="!ui.practiceTimesheets.length" class="muted">No timesheets.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <h2>Client profitability</h2>
+    <div class="row wrap">
+      <label>From <input type="date" [(ngModel)]="ui.misFrom" name="misFrom" (change)="ui.loadPracticeProfitability()" /></label>
+      <label>To <input type="date" [(ngModel)]="ui.misTo" name="misTo" (change)="ui.loadPracticeProfitability()" /></label>
+    </div>
+  </div>
+  <p class="hint" *ngIf="ui.practiceProfitability as p">
+    {{ $any(p['costAssumption'])?.formula }} · default ₹{{ $any(p['costAssumption'])?.defaultCostRatePerHour }}
+  </p>
+  <table class="table" *ngIf="ui.practiceProfitability as p">
+    <thead>
+      <tr>
+        <th>Client</th>
+        <th>Revenue</th>
+        <th>Labour cost</th>
+        <th>Profit</th>
+        <th>Margin %</th>
+        <th>Hours</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let c of $any(p['clients']) || []">
+        <td>{{ c['accountName'] }}</td>
+        <td>₹{{ c['revenue'] }}</td>
+        <td>₹{{ c['labourCost'] }}</td>
+        <td>₹{{ c['profit'] }}</td>
+        <td>{{ c['marginPct'] }}</td>
+        <td>{{ c['hours'] }}</td>
+      </tr>
+      <tr *ngIf="!($any(p['clients']) || []).length">
+        <td colspan="6" class="muted">No revenue or approved hours in period.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="panel" style="margin-top: 0.75rem" *ngIf="ui.practiceExceptions as ex">
+  <h2>Exception dashboard</h2>
+  <div class="grid-2">
+    <div>
+      <h3>Overdue tasks</h3>
+      <ul class="member-list">
+        <li *ngFor="let r of $any(ex['overdueTasks']) || []">
+          <strong>{{ r['title'] }}</strong>
+          <span class="muted">{{ r['accountName'] }} · due {{ r['dueDate'] }}</span>
+        </li>
+        <li *ngIf="!($any(ex['overdueTasks']) || []).length" class="muted">None</li>
+      </ul>
+      <h3>Missing docs</h3>
+      <ul class="member-list">
+        <li *ngFor="let r of $any(ex['missingDocs']) || []">
+          <strong>{{ r['title'] }}</strong>
+          <span class="badge">{{ r['status'] }}</span>
+          <span class="muted">{{ r['accountName'] }}</span>
+        </li>
+        <li *ngIf="!($any(ex['missingDocs']) || []).length" class="muted">None</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Unpaid invoices</h3>
+      <ul class="member-list">
+        <li *ngFor="let r of $any(ex['unpaidInvoices']) || []">
+          <strong>{{ r['invoiceNumber'] }}</strong>
+          <span class="muted">₹{{ r['outstanding'] }} · {{ r['accountName'] }} · due {{ r['dueDate'] }}</span>
+        </li>
+        <li *ngIf="!($any(ex['unpaidInvoices']) || []).length" class="muted">None</li>
+      </ul>
+      <h3>Compliance risks</h3>
+      <ul class="member-list">
+        <li *ngFor="let r of $any(ex['complianceRisks']) || []">
+          <strong>{{ r['title'] }}</strong>
+          <span class="badge warn">{{ r['complianceStatus'] || 'RISK' }}</span>
+          <span class="muted">{{ r['accountName'] }}</span>
+        </li>
+        <li *ngIf="!($any(ex['complianceRisks']) || []).length" class="muted">None</li>
+      </ul>
+    </div>
+  </div>
+</section>

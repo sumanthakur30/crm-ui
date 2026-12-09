@@ -88,6 +88,15 @@
         Finance
       </a>
       <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/mis"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'mis'"
+      >
+        MIS
+      </a>
+      <a
         *ngIf="ui.can('campaigns')"
         routerLink="/campaigns"
         routerLinkActive="primary"

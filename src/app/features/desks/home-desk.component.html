@@ -49,9 +49,32 @@
             Collections MTD ₹{{ $any(dash.financial)?.['collectionsMtd'] || 0 }} · Expenses MTD ₹{{
               $any(dash.financial)?.['expensesMtd'] || 0
             }}
+            · Hours MTD {{ $any(dash.financial)?.['approvedHoursMtd'] || 0 }}
           </p>
         </article>
       </div>
+      <section class="panel compact" *ngIf="ui.isPracticeFirm() && ui.practicePartnerBriefing as brief" style="margin-top: 0.75rem">
+        <div class="row between wrap">
+          <h3>Partner daily briefing</h3>
+          <button type="button" class="btn" (click)="ui.loadPracticePartnerBriefing()">Refresh</button>
+        </div>
+        <p>
+          Today’s deadlines {{ $any(brief['summary'])?.deadlinesToday || 0 }} · Approvals
+          {{ $any(brief['summary'])?.approvalsPending || 0 }} · Team overload
+          {{ $any(brief['summary'])?.teamOverloaded || 0 }} · Collections due ₹{{
+            $any(brief['summary'])?.collectionsDueTotal || 0
+          }}
+        </p>
+        <ul class="member-list" *ngIf="($any(brief['todaysDeadlines']) || []).length">
+          <li *ngFor="let d of ($any(brief['todaysDeadlines']) || []).slice(0, 5)">
+            <strong>{{ d['title'] }}</strong>
+            <span class="muted">{{ d['kind'] }} · {{ d['accountName'] }}</span>
+          </li>
+        </ul>
+        <div class="row wrap">
+          <button type="button" class="btn" (click)="ui.setModule('mis')">Open MIS</button>
+        </div>
+      </section>
       <p class="hint" *ngIf="ui.practiceCategories.length">
         Service categories:
         <span *ngFor="let c of ui.practiceCategories; let last = last"
@@ -64,6 +87,7 @@
         <button type="button" class="btn" (click)="ui.setModule('work')">Work</button>
         <button type="button" class="btn" (click)="ui.setModule('compliance')">Compliance</button>
         <button type="button" class="btn" (click)="ui.setModule('finance')">Finance</button>
+        <button type="button" class="btn" (click)="ui.setModule('mis')">MIS</button>
         <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
           Seed catalogue
         </button>

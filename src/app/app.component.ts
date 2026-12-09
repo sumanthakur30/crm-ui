@@ -282,6 +282,42 @@ export class AppComponent implements OnInit, OnDestroy {
   practiceTaxRates: Record<string, unknown>[] = [];
   practiceReceivablesSummary: Record<string, unknown> | null = null;
   practiceReceivablesAgeing: Record<string, unknown> | null = null;
+  practiceEmployees: Record<string, unknown>[] = [];
+  practiceWorkload: Record<string, unknown>[] = [];
+  practiceTimesheets: Record<string, unknown>[] = [];
+  practiceProfitability: Record<string, unknown> | null = null;
+  practiceExceptions: Record<string, unknown> | null = null;
+  practicePartnerBriefing: Record<string, unknown> | null = null;
+  practiceAssigneeSuggestion: Record<string, unknown> | null = null;
+  misFrom = '';
+  misTo = '';
+  readonly practiceEmployeeRoles = [
+    'PARTNER',
+    'MANAGER',
+    'EXECUTIVE',
+    'ARTICLE',
+    'INTERN',
+    'ACCOUNTANT',
+    'OTHER',
+  ];
+  employeeForm = {
+    displayName: '',
+    userId: '',
+    email: '',
+    roleCode: 'EXECUTIVE',
+    skills: '',
+    costRatePerHour: 500 as number | null,
+    capacityHoursWeek: 40 as number | null,
+  };
+  timesheetForm = {
+    employeeId: null as number | null,
+    accountId: null as number | null,
+    assignmentId: null as number | null,
+    workDate: '',
+    hours: null as number | null,
+    billable: true,
+    description: '',
+  };
   invoiceFilterStatus = '';
   invoiceForm = {
     accountId: null as number | null,
@@ -872,6 +908,9 @@ export class AppComponent implements OnInit, OnDestroy {
     if (m === 'home') {
       this.loadMyDay();
       this.loadPracticeDashboard();
+      if (this.isPracticeFirm()) {
+        this.loadPracticePartnerBriefing();
+      }
     } else if (m === 'deals') {
       this.loadOpportunities();
     } else if (m === 'quotes') {
@@ -938,6 +977,16 @@ export class AppComponent implements OnInit, OnDestroy {
         return;
       }
       this.loadPracticeFinanceDesk();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'mis') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'MIS desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticeMisDesk();
       if (!this.accounts.length) {
         this.loadAccounts();
       }
@@ -2363,6 +2412,257 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadPracticeExpenseCategories();
     this.loadPracticeTaxRates();
     this.loadPracticeReceivables();
+  }
+
+  loadPracticeMisDesk(): void {
+    this.loadPracticeEmployees();
+    this.loadPracticeWorkload();
+    this.loadPracticeTimesheets();
+    this.loadPracticeProfitability();
+    this.loadPracticeExceptions();
+    this.loadPracticePartnerBriefing();
+  }
+
+  loadPracticeEmployees(): void {
+    this.api.listPracticeEmployees().subscribe({
+      next: (rows) => {
+        this.practiceEmployees = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceEmployees = [];
+      },
+    });
+  }
+
+  loadPracticeWorkload(): void {
+    this.api.practiceEmployeeWorkload().subscribe({
+      next: (rows) => {
+        this.practiceWorkload = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceWorkload = [];
+      },
+    });
+  }
+
+  loadPracticeTimesheets(): void {
+    this.api.listPracticeTimesheets().subscribe({
+      next: (rows) => {
+        this.practiceTimesheets = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceTimesheets = [];
+      },
+    });
+  }
+
+  loadPracticeProfitability(): void {
+    this.api
+      .practiceProfitability({
+        from: this.misFrom || undefined,
+        to: this.misTo || undefined,
+      })
+      .subscribe({
+        next: (p) => {
+          this.practiceProfitability = p || null;
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceProfitability = null;
+        },
+      });
+  }
+
+  loadPracticeExceptions(): void {
+    this.api.practiceExceptions().subscribe({
+      next: (e) => {
+        this.practiceExceptions = e || null;
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceExceptions = null;
+      },
+    });
+  }
+
+  loadPracticePartnerBriefing(): void {
+    this.api.practicePartnerBriefing().subscribe({
+      next: (b) => {
+        this.practicePartnerBriefing = b || null;
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practicePartnerBriefing = null;
+      },
+    });
+  }
+
+  createPracticeEmployee(): void {
+    const f = this.employeeForm;
+    if (!f.displayName.trim()) {
+      this.error = 'Employee name is required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeEmployee({
+        displayName: f.displayName.trim(),
+        userId: f.userId || undefined,
+        email: f.email || undefined,
+        roleCode: f.roleCode,
+        skills: f.skills || undefined,
+        costRatePerHour: f.costRatePerHour ?? 500,
+        capacityHoursWeek: f.capacityHoursWeek ?? 40,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Employee saved';
+          this.employeeForm = {
+            displayName: '',
+            userId: '',
+            email: '',
+            roleCode: 'EXECUTIVE',
+            skills: '',
+            costRatePerHour: 500,
+            capacityHoursWeek: 40,
+          };
+          this.loadPracticeMisDesk();
+          this.loadPracticeDashboard();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Save employee failed');
+        },
+      });
+  }
+
+  createPracticeTimesheet(): void {
+    const f = this.timesheetForm;
+    if (!f.employeeId || !f.accountId || f.hours == null) {
+      this.error = 'Employee, client, and hours are required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeTimesheet({
+        employeeId: f.employeeId,
+        accountId: f.accountId,
+        assignmentId: f.assignmentId || undefined,
+        workDate: f.workDate || undefined,
+        hours: f.hours,
+        billable: f.billable,
+        description: f.description || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Timesheet draft saved';
+          this.timesheetForm = {
+            employeeId: f.employeeId,
+            accountId: f.accountId,
+            assignmentId: null,
+            workDate: '',
+            hours: null,
+            billable: true,
+            description: '',
+          };
+          this.loadPracticeTimesheets();
+          this.loadPracticeWorkload();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Save timesheet failed');
+        },
+      });
+  }
+
+  submitPracticeTimesheet(id: number): void {
+    this.busy = true;
+    this.api.submitPracticeTimesheet(id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Timesheet submitted';
+        this.loadPracticeTimesheets();
+        this.loadPracticeWorkload();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Submit timesheet failed');
+      },
+    });
+  }
+
+  approvePracticeTimesheet(id: number): void {
+    this.busy = true;
+    this.api.approvePracticeTimesheet(id, {}).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Timesheet approved';
+        this.loadPracticeTimesheets();
+        this.loadPracticeProfitability();
+        this.loadPracticeWorkload();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Approve timesheet failed');
+      },
+    });
+  }
+
+  rejectPracticeTimesheet(id: number): void {
+    this.busy = true;
+    this.api.rejectPracticeTimesheet(id, { reason: 'Rejected from MIS desk' }).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Timesheet rejected';
+        this.loadPracticeTimesheets();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Reject timesheet failed');
+      },
+    });
+  }
+
+  suggestPracticeAssignee(): void {
+    this.busy = true;
+    this.api.suggestPracticeAssignee({ skills: 'GST,ROC,Audit' }).subscribe({
+      next: (s) => {
+        this.busy = false;
+        this.practiceAssigneeSuggestion = s || null;
+        this.message = 'Assignee suggestion ready';
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Suggest assignee failed');
+      },
+    });
+  }
+
+  exportPracticeMis(report: string): void {
+    this.busy = true;
+    this.api.exportPracticeMisCsv(report, this.misFrom || undefined, this.misTo || undefined).subscribe({
+      next: (blob) => {
+        this.busy = false;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `practice-${report}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.message = `${report} CSV downloaded`;
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Export failed');
+      },
+    });
   }
 
   loadPracticeReceivables(): void {
