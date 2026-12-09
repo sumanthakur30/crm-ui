@@ -14,6 +14,7 @@ export type CrmModuleId =
   | 'work'
   | 'compliance'
   | 'documents'
+  | 'finance'
   | 'ops'
   | 'cases'
   | 'policies'
@@ -33,6 +34,7 @@ export const CRM_MODULES: CrmModuleId[] = [
   'work',
   'compliance',
   'documents',
+  'finance',
   'campaigns',
   'ops',
   'cases',

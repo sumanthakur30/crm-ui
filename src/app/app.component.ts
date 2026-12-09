@@ -276,6 +276,31 @@ export class AppComponent implements OnInit, OnDestroy {
   practiceNotifications: Record<string, unknown>[] = [];
   practiceNotificationSummary: Record<string, unknown> | null = null;
   practiceDocumentVersions: Record<string, unknown>[] = [];
+  practiceInvoices: Record<string, unknown>[] = [];
+  practiceExpenses: Record<string, unknown>[] = [];
+  practiceExpenseCategories: Record<string, unknown>[] = [];
+  practiceTaxRates: Record<string, unknown>[] = [];
+  practiceReceivablesSummary: Record<string, unknown> | null = null;
+  practiceReceivablesAgeing: Record<string, unknown> | null = null;
+  invoiceFilterStatus = '';
+  invoiceForm = {
+    accountId: null as number | null,
+    invoiceDate: '',
+    dueDate: '',
+    notes: '',
+    lineType: 'RETAINERSHIP',
+    description: '',
+    sacCode: '9982',
+    quantity: 1 as number | null,
+    unitRate: null as number | null,
+  };
+  expenseForm = {
+    categoryId: null as number | null,
+    expenseDate: '',
+    amount: null as number | null,
+    description: '',
+    vendorName: '',
+  };
   readonly practiceDocumentRequestStatuses = [
     'REQUESTED',
     'PARTIALLY_RECEIVED',
@@ -906,6 +931,16 @@ export class AppComponent implements OnInit, OnDestroy {
       if (!this.accounts.length) {
         this.loadAccounts();
       }
+    } else if (m === 'finance') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Finance desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticeFinanceDesk();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
     } else if (m === 'campaigns') {
       this.loadCampaigns();
     } else if (m === 'ops') {
@@ -1357,6 +1392,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadPracticeCatalogue();
       this.loadPracticeAssignments(account.id);
       this.loadPracticeClientDocuments(account.id);
+      this.loadPracticeInvoices(account.id);
       this.documentRequestForm.accountId = account.id;
     }
   }
@@ -1371,6 +1407,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.practiceSubscriptions = [];
     this.practiceAssignments = [];
     this.practiceDocuments = [];
+    this.practiceInvoices = [];
     this.practiceDocumentFolders = [];
     this.practiceDocumentRequests = [];
     this.practiceCommunications = [];
@@ -2318,6 +2355,312 @@ export class AppComponent implements OnInit, OnDestroy {
       next: () => this.loadPracticeNotifications(),
       error: (err) => this.setError(err, 'Mark read failed'),
     });
+  }
+
+  loadPracticeFinanceDesk(): void {
+    this.loadPracticeInvoices();
+    this.loadPracticeExpenses();
+    this.loadPracticeExpenseCategories();
+    this.loadPracticeTaxRates();
+    this.loadPracticeReceivables();
+  }
+
+  loadPracticeReceivables(): void {
+    this.api.practiceReceivablesSummary().subscribe({
+      next: (s) => {
+        this.practiceReceivablesSummary = s || null;
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceReceivablesSummary = null;
+      },
+    });
+    this.api.practiceReceivablesAgeing().subscribe({
+      next: (a) => {
+        this.practiceReceivablesAgeing = a || null;
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceReceivablesAgeing = null;
+      },
+    });
+  }
+
+  loadPracticeTaxRates(): void {
+    this.api.listPracticeTaxRates().subscribe({
+      next: (rows) => {
+        this.practiceTaxRates = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceTaxRates = [];
+      },
+    });
+  }
+
+  seedPracticeTaxRates(): void {
+    this.busy = true;
+    this.api.seedPracticeTaxRates().subscribe({
+      next: (rows) => {
+        this.busy = false;
+        this.practiceTaxRates = rows || [];
+        this.message = 'SAC tax rates seeded';
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Seed tax rates failed');
+      },
+    });
+  }
+
+  loadPracticeInvoices(accountId?: number): void {
+    this.api
+      .listPracticeInvoices(accountId, this.invoiceFilterStatus || undefined)
+      .subscribe({
+        next: (rows) => {
+          this.practiceInvoices = rows || [];
+          this.uiChange.notify();
+        },
+        error: () => {
+          this.practiceInvoices = [];
+        },
+      });
+  }
+
+  createPracticeInvoice(): void {
+    const f = this.invoiceForm;
+    if (!f.accountId || !f.description || f.unitRate == null) {
+      this.error = 'Client, description, and unit rate are required';
+      return;
+    }
+    this.busy = true;
+    const line: Record<string, unknown> = {
+      lineType: f.lineType,
+      description: f.description,
+      sacCode: f.sacCode || '9982',
+      quantity: f.quantity ?? 1,
+      unitRate: f.unitRate,
+    };
+    if (f.lineType === 'HOURLY') {
+      line['hours'] = f.quantity ?? 1;
+    }
+    this.api
+      .createPracticeInvoice({
+        accountId: f.accountId,
+        invoiceDate: f.invoiceDate || undefined,
+        dueDate: f.dueDate || undefined,
+        notes: f.notes || undefined,
+        lines: [line],
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Invoice draft created (server tax totals)';
+          this.invoiceForm = {
+            accountId: f.accountId,
+            invoiceDate: '',
+            dueDate: '',
+            notes: '',
+            lineType: 'RETAINERSHIP',
+            description: '',
+            sacCode: '9982',
+            quantity: 1,
+            unitRate: null,
+          };
+          this.loadPracticeFinanceDesk();
+          this.loadPracticeDashboard();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create invoice failed');
+        },
+      });
+  }
+
+  issuePracticeInvoice(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.issuePracticeInvoice(n).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Invoice issued';
+        this.loadPracticeFinanceDesk();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Issue invoice failed');
+      },
+    });
+  }
+
+  cancelPracticeInvoice(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    const reason = window.prompt('Cancel reason', 'Cancelled by staff') || 'Cancelled';
+    this.busy = true;
+    this.api.cancelPracticeInvoice(n, { reason }).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Invoice cancelled (audit recorded)';
+        this.loadPracticeFinanceDesk();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Cancel invoice failed');
+      },
+    });
+  }
+
+  promptPracticePayment(inv: Record<string, unknown>): void {
+    const id = Number(inv['id']);
+    if (!id) {
+      return;
+    }
+    const outstanding = Number(inv['outstandingAmount'] || 0);
+    const raw = window.prompt(`Payment amount (outstanding ₹${outstanding})`, String(outstanding));
+    if (raw == null || raw === '') {
+      return;
+    }
+    const amount = Number(raw);
+    if (!(amount > 0)) {
+      this.error = 'Invalid payment amount';
+      return;
+    }
+    this.busy = true;
+    this.api.recordPracticeInvoicePayment(id, { amount, method: 'NEFT' }).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Payment / receipt recorded';
+        this.loadPracticeFinanceDesk();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Record payment failed');
+      },
+    });
+  }
+
+  promptPracticeCreditNote(inv: Record<string, unknown>): void {
+    const id = Number(inv['id']);
+    if (!id) {
+      return;
+    }
+    const raw = window.prompt('Credit note amount', '100');
+    if (raw == null || raw === '') {
+      return;
+    }
+    const amount = Number(raw);
+    if (!(amount > 0)) {
+      this.error = 'Invalid credit amount';
+      return;
+    }
+    const reason = window.prompt('Reason', 'Adjustment') || 'Adjustment';
+    this.busy = true;
+    this.api.createPracticeCreditNote(id, { amount, reason }).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Credit note issued';
+        this.loadPracticeFinanceDesk();
+        this.loadPracticeDashboard();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Credit note failed');
+      },
+    });
+  }
+
+  practiceInvoicePdfHref(id: unknown): string {
+    return this.api.practiceInvoicePdfUrl(Number(id));
+  }
+
+  practiceInvoicePrintHref(id: unknown): string {
+    return this.api.practiceInvoicePrintUrl(Number(id));
+  }
+
+  loadPracticeExpenseCategories(): void {
+    this.api.listPracticeExpenseCategories().subscribe({
+      next: (rows) => {
+        this.practiceExpenseCategories = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceExpenseCategories = [];
+      },
+    });
+  }
+
+  seedPracticeExpenseCategories(): void {
+    this.busy = true;
+    this.api.seedPracticeExpenseCategories().subscribe({
+      next: (rows) => {
+        this.busy = false;
+        this.practiceExpenseCategories = rows || [];
+        this.message = 'Expense categories seeded';
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Seed expense categories failed');
+      },
+    });
+  }
+
+  loadPracticeExpenses(): void {
+    this.api.listPracticeExpenses().subscribe({
+      next: (rows) => {
+        this.practiceExpenses = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceExpenses = [];
+      },
+    });
+  }
+
+  createPracticeExpense(): void {
+    const f = this.expenseForm;
+    if (f.amount == null || !f.description) {
+      this.error = 'Amount and description required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeExpense({
+        categoryId: f.categoryId,
+        expenseDate: f.expenseDate || undefined,
+        amount: f.amount,
+        description: f.description,
+        vendorName: f.vendorName || undefined,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Expense recorded';
+          this.expenseForm = {
+            categoryId: f.categoryId,
+            expenseDate: '',
+            amount: null,
+            description: '',
+            vendorName: '',
+          };
+          this.loadPracticeExpenses();
+          this.loadPracticeDashboard();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create expense failed');
+        },
+      });
   }
 
   dismissPracticeNotification(id: unknown): void {

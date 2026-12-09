@@ -836,7 +836,21 @@
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'finance'">
-    <p class="hint">Retainership invoices and ageing arrive in Phase 5. Tab is wired for Client 360.</p>
+    <p class="hint" *ngIf="!ui.isPracticeFirm()">Practice invoices are for CA/CS practice workspaces.</p>
+    <ng-container *ngIf="ui.isPracticeFirm()">
+      <div class="row wrap" style="margin-bottom: 0.75rem">
+        <button type="button" class="btn" (click)="ui.loadPracticeInvoices(acct.id)">Refresh invoices</button>
+        <button type="button" class="btn" (click)="ui.setModule('finance')">Open Finance desk</button>
+      </div>
+      <ul class="member-list">
+        <li *ngFor="let inv of ui.practiceInvoices">
+          <strong>{{ inv['invoiceNumber'] }}</strong>
+          <span class="badge">{{ inv['status'] }}</span>
+          <span>₹ {{ inv['totalAmount'] }} · due ₹ {{ inv['outstandingAmount'] }}</span>
+        </li>
+        <li *ngIf="!ui.practiceInvoices.length" class="muted">No invoices for this client.</li>
+      </ul>
+    </ng-container>
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'documents'">

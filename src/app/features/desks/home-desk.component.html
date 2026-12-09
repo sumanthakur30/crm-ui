@@ -39,8 +39,17 @@
           <p class="muted">Masters {{ ui.practiceSectionCount('compliance', 'masterItems') }} · Filed {{ ui.practiceSectionCount('compliance', 'filed') }}</p>
         </article>
         <article class="panel compact">
-          <h3>Financial <span class="badge warn" *ngIf="!ui.practiceSectionLive('financial')">Phase 5</span></h3>
-          <p class="muted">{{ $any(dash.financial)?.['placeholder'] || 'Practice invoices later' }}</p>
+          <h3>Financial <span class="badge" *ngIf="ui.practiceSectionLive('financial')">live</span></h3>
+          <p>
+            Due {{ ui.practiceSectionCount('financial', 'invoicesDue') }} · Outstanding ₹{{
+              $any(dash.financial)?.['outstandingTotal'] || 0
+            }}
+          </p>
+          <p class="muted">
+            Collections MTD ₹{{ $any(dash.financial)?.['collectionsMtd'] || 0 }} · Expenses MTD ₹{{
+              $any(dash.financial)?.['expensesMtd'] || 0
+            }}
+          </p>
         </article>
       </div>
       <p class="hint" *ngIf="ui.practiceCategories.length">
@@ -54,6 +63,7 @@
         <button type="button" class="btn" (click)="ui.setModule('proposals')">Proposals</button>
         <button type="button" class="btn" (click)="ui.setModule('work')">Work</button>
         <button type="button" class="btn" (click)="ui.setModule('compliance')">Compliance</button>
+        <button type="button" class="btn" (click)="ui.setModule('finance')">Finance</button>
         <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
           Seed catalogue
         </button>

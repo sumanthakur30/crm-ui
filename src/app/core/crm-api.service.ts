@@ -1081,6 +1081,109 @@ export class CrmApiService {
     );
   }
 
+  seedPracticeTaxRates(): Observable<Record<string, unknown>[]> {
+    return this.http.post<Record<string, unknown>[]>(`${this.base}/practice/tax-rates/seed`, {});
+  }
+
+  listPracticeTaxRates(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/tax-rates`);
+  }
+
+  listPracticeInvoices(
+    accountId?: number,
+    status?: string
+  ): Observable<Record<string, unknown>[]> {
+    let params = new HttpParams();
+    if (accountId != null) {
+      params = params.set('accountId', String(accountId));
+    }
+    if (status) {
+      params = params.set('status', status);
+    }
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/invoices`, { params });
+  }
+
+  getPracticeInvoice(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/invoices/${id}`);
+  }
+
+  createPracticeInvoice(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/invoices`, body);
+  }
+
+  issuePracticeInvoice(id: number): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/invoices/${id}/issue`, {});
+  }
+
+  cancelPracticeInvoice(
+    id: number,
+    body?: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/invoices/${id}/cancel`,
+      body || {}
+    );
+  }
+
+  recordPracticeInvoicePayment(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/invoices/${id}/payments`,
+      body
+    );
+  }
+
+  createPracticeCreditNote(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(
+      `${this.base}/practice/invoices/${id}/credit-notes`,
+      body
+    );
+  }
+
+  practiceInvoicePdfUrl(id: number): string {
+    return `${this.base}/practice/invoices/${id}/pdf`;
+  }
+
+  practiceInvoicePrintUrl(id: number): string {
+    return `${this.base}/practice/invoices/${id}/print`;
+  }
+
+  practiceReceivablesAgeing(): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/receivables/ageing`);
+  }
+
+  practiceReceivablesSummary(): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/receivables/summary`);
+  }
+
+  seedPracticeExpenseCategories(): Observable<Record<string, unknown>[]> {
+    return this.http.post<Record<string, unknown>[]>(
+      `${this.base}/practice/expense-categories/seed`,
+      {}
+    );
+  }
+
+  listPracticeExpenseCategories(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/expense-categories`);
+  }
+
+  listPracticeExpenses(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/expenses`);
+  }
+
+  createPracticeExpense(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/expenses`, body);
+  }
+
+  createPracticeDebitNote(body: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/debit-notes`, body);
+  }
+
   accountTimeline(id: number): Observable<TimelineItem[]> {
     return this.http.get<TimelineItem[]>(`${this.base}/accounts/${id}/timeline`);
   }
