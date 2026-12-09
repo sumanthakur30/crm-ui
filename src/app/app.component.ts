@@ -91,10 +91,54 @@ export class AppComponent implements OnInit, OnDestroy {
   searchQ = '';
   authTokenDraft = '';
   authUserDraft = '';
-  loginShopId = 'CRM-DEMO-01';
+  loginShopId = 'PRACTICE-DEMO-01';
   loginUsername = 'demo';
   loginPassword = '';
   showLogin = false;
+  /** Admin/developer chrome (tenant/shop/bootstrap/bearer). Off by default for normal users. */
+  showDeveloperTools = false;
+  firmProfileForm: {
+    name: string;
+    legalName: string;
+    firmGstin: string;
+    firmPan: string;
+    firmStateCode: string;
+    firmAddress: string;
+    addressLine1: string;
+    city: string;
+    pincode: string;
+    firmPhone: string;
+    firmEmail: string;
+    logoUrl: string;
+    bankName: string;
+    bankAccountName: string;
+    bankAccountNumber: string;
+    bankIfsc: string;
+    bankUpi: string;
+    invoiceFooter: string;
+    signatureLabel: string;
+  } = {
+    name: '',
+    legalName: '',
+    firmGstin: '',
+    firmPan: '',
+    firmStateCode: '',
+    firmAddress: '',
+    addressLine1: '',
+    city: '',
+    pincode: '',
+    firmPhone: '',
+    firmEmail: '',
+    logoUrl: '',
+    bankName: '',
+    bankAccountName: '',
+    bankAccountNumber: '',
+    bankIfsc: '',
+    bankUpi: '',
+    invoiceFooter: '',
+    signatureLabel: '',
+  };
+  firmProfile: Record<string, unknown> | null = null;
 
   workspace: Workspace | null = null;
   pipelines: Pipeline[] = [];
@@ -776,6 +820,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.restoreDeveloperToolsPref();
     this.updateSurveyRoute(this.router.url);
     this.routeSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
@@ -794,7 +839,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.bootstrapSession();
     } else {
       this.showLogin = true;
-      this.message = 'Sign in required — use Auth login (gateway rejects CRM APIs without JWT)';
+      this.message = 'Sign in to open your practice dashboard';
     }
     window.addEventListener('online', () => (this.offlineReady = true));
     window.addEventListener('offline', () => (this.offlineReady = false));
@@ -971,6 +1016,9 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadPracticeDashboard();
       if (this.isPracticeFirm()) {
         this.loadPracticePartnerBriefing();
+        this.loadPracticeComplianceCalendar();
+        this.invoiceFilterStatus = '';
+        this.loadPracticeInvoices();
       }
     } else if (m === 'deals') {
       this.loadOpportunities();
@@ -1169,6 +1217,8 @@ export class AppComponent implements OnInit, OnDestroy {
         this.refreshStatus();
         if (this.isClientPortalUser()) {
           void this.router.navigate(['/portal']);
+        } else {
+          void this.router.navigate(['/home']);
         }
       },
       error: (err) => {
@@ -1176,6 +1226,24 @@ export class AppComponent implements OnInit, OnDestroy {
         this.setError(err, 'Login failed — is auth-service up?');
       },
     });
+  }
+
+  toggleDeveloperTools(): void {
+    this.showDeveloperTools = !this.showDeveloperTools;
+    try {
+      localStorage.setItem('sf.crm.showDeveloperTools', this.showDeveloperTools ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+    this.uiChange.notify();
+  }
+
+  private restoreDeveloperToolsPref(): void {
+    try {
+      this.showDeveloperTools = localStorage.getItem('sf.crm.showDeveloperTools') === '1';
+    } catch {
+      this.showDeveloperTools = false;
+    }
   }
 
   logout(): void {
@@ -2883,6 +2951,98 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadPracticeAiProposals();
     this.loadPracticeIntegrations();
     this.loadPracticeAudit();
+    this.loadFirmProfile();
+  }
+
+  loadFirmProfile(): void {
+    this.api.practiceFirm().subscribe({
+      next: (firm) => {
+        this.firmProfile = firm || null;
+        this.firmProfileForm = {
+          name: String(firm?.['name'] || ''),
+          legalName: String(firm?.['legalName'] || firm?.['name'] || ''),
+          firmGstin: String(firm?.['firmGstin'] || ''),
+          firmPan: String(firm?.['firmPan'] || ''),
+          firmStateCode: String(firm?.['firmStateCode'] || ''),
+          firmAddress: String(firm?.['firmAddress'] || ''),
+          addressLine1: String(firm?.['addressLine1'] || ''),
+          city: String(firm?.['city'] || ''),
+          pincode: String(firm?.['pincode'] || ''),
+          firmPhone: String(firm?.['firmPhone'] || ''),
+          firmEmail: String(firm?.['firmEmail'] || ''),
+          logoUrl: String(firm?.['logoUrl'] || ''),
+          bankName: String(firm?.['bankName'] || ''),
+          bankAccountName: String(firm?.['bankAccountName'] || ''),
+          bankAccountNumber: String(firm?.['bankAccountNumber'] || ''),
+          bankIfsc: String(firm?.['bankIfsc'] || ''),
+          bankUpi: String(firm?.['bankUpi'] || ''),
+          invoiceFooter: String(firm?.['invoiceFooter'] || ''),
+          signatureLabel: String(firm?.['signatureLabel'] || ''),
+        };
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.firmProfile = null;
+      },
+    });
+  }
+
+  saveFirmProfile(): void {
+    const body: Record<string, unknown> = {};
+    const f = this.firmProfileForm;
+    const put = (key: string, val: string) => {
+      const t = (val || '').trim();
+      body[key] = t;
+    };
+    put('name', f.name || f.legalName);
+    put('legalName', f.legalName || f.name);
+    put('firmGstin', f.firmGstin);
+    put('firmPan', f.firmPan);
+    put('firmStateCode', f.firmStateCode);
+    put('firmAddress', f.firmAddress);
+    put('addressLine1', f.addressLine1);
+    put('city', f.city);
+    put('pincode', f.pincode);
+    put('firmPhone', f.firmPhone);
+    put('firmEmail', f.firmEmail);
+    put('logoUrl', f.logoUrl);
+    put('bankName', f.bankName);
+    put('bankAccountName', f.bankAccountName);
+    put('bankAccountNumber', f.bankAccountNumber);
+    put('bankIfsc', f.bankIfsc);
+    put('bankUpi', f.bankUpi);
+    put('invoiceFooter', f.invoiceFooter);
+    put('signatureLabel', f.signatureLabel);
+    this.busy = true;
+    this.api.updatePracticeFirm(body).subscribe({
+      next: (firm) => {
+        this.busy = false;
+        this.firmProfile = firm || null;
+        this.message = 'Firm letterhead saved — used on tax invoices';
+        this.error = '';
+        this.bootstrapSession();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save firm profile failed');
+      },
+    });
+  }
+
+  outstandingInvoices(): Record<string, unknown>[] {
+    return (this.practiceInvoices || [])
+      .filter((inv) => {
+        const status = String(inv['status'] || '');
+        const outstanding = Number(inv['outstandingAmount'] || 0);
+        return outstanding > 0 && status !== 'CANCELLED' && status !== 'DRAFT' && status !== 'PAID';
+      })
+      .slice(0, 8);
+  }
+
+  upcomingComplianceEvents(): Record<string, unknown>[] {
+    const events = this.practiceComplianceEvents || [];
+    return events.slice(0, 8);
   }
 
   loadPracticeBranches(): void {

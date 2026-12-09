@@ -1,9 +1,52 @@
 <div class="row wrap" style="margin-bottom: 0.75rem">
   <button type="button" class="btn" (click)="ui.loadPracticeAdvancedDesk()">Refresh</button>
-  <span class="muted"
-    >Phase 7 advanced — branches, partner filter, AI propose/confirm stubs, integration placeholders</span
-  >
+  <span class="muted">Firm letterhead, branches, portal links, and developer tools</span>
 </div>
+
+<section class="panel" style="margin-bottom: 0.75rem">
+  <div class="row between wrap">
+    <h2>Firm letterhead (tax invoice)</h2>
+    <span class="muted">Saved to workspace settings — no hardcoded firm name on print</span>
+  </div>
+  <form class="form" (ngSubmit)="ui.saveFirmProfile()">
+    <div class="row wrap">
+      <label>Firm name * <input required [(ngModel)]="ui.firmProfileForm.name" name="firmName" /></label>
+      <label>Legal name <input [(ngModel)]="ui.firmProfileForm.legalName" name="firmLegal" /></label>
+      <label>GSTIN <input [(ngModel)]="ui.firmProfileForm.firmGstin" name="firmGstin" /></label>
+      <label>PAN <input [(ngModel)]="ui.firmProfileForm.firmPan" name="firmPan" /></label>
+      <label>State code <input [(ngModel)]="ui.firmProfileForm.firmStateCode" name="firmState" placeholder="27" /></label>
+    </div>
+    <div class="row wrap">
+      <label style="flex: 1 1 100%"
+        >Address
+        <input [(ngModel)]="ui.firmProfileForm.firmAddress" name="firmAddr" placeholder="Line of practice address"
+      /></label>
+      <label>Address line 1 <input [(ngModel)]="ui.firmProfileForm.addressLine1" name="firmAddr1" /></label>
+      <label>City <input [(ngModel)]="ui.firmProfileForm.city" name="firmCity" /></label>
+      <label>PIN <input [(ngModel)]="ui.firmProfileForm.pincode" name="firmPin" /></label>
+    </div>
+    <div class="row wrap">
+      <label>Phone <input [(ngModel)]="ui.firmProfileForm.firmPhone" name="firmPhone" /></label>
+      <label>Email <input [(ngModel)]="ui.firmProfileForm.firmEmail" name="firmEmail" /></label>
+      <label>Logo URL <input [(ngModel)]="ui.firmProfileForm.logoUrl" name="firmLogo" /></label>
+    </div>
+    <div class="row wrap">
+      <label>Bank <input [(ngModel)]="ui.firmProfileForm.bankName" name="bankName" /></label>
+      <label>Account name <input [(ngModel)]="ui.firmProfileForm.bankAccountName" name="bankAcctName" /></label>
+      <label>Account no <input [(ngModel)]="ui.firmProfileForm.bankAccountNumber" name="bankAcct" /></label>
+      <label>IFSC <input [(ngModel)]="ui.firmProfileForm.bankIfsc" name="bankIfsc" /></label>
+      <label>UPI <input [(ngModel)]="ui.firmProfileForm.bankUpi" name="bankUpi" /></label>
+    </div>
+    <div class="row wrap">
+      <label style="flex: 1 1 100%"
+        >Invoice footer / terms
+        <input [(ngModel)]="ui.firmProfileForm.invoiceFooter" name="invFooter"
+      /></label>
+      <label>Signatory label <input [(ngModel)]="ui.firmProfileForm.signatureLabel" name="signLabel" placeholder="Authorised Signatory" /></label>
+    </div>
+    <button type="submit" class="btn primary" [disabled]="ui.busy">Save firm profile</button>
+  </form>
+</section>
 
 <div class="grid-2">
   <section class="panel">
