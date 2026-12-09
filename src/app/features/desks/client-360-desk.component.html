@@ -1,0 +1,386 @@
+<ng-container *ngIf="ui.selectedAccount as acct; else loadingClient">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Client 360</p>
+      <h2>{{ acct.name }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        #{{ acct.id }} · {{ acct.entityType || 'OTHER' }} ·
+        <span class="badge" [class.ok]="acct.clientStatus === 'ACTIVE'" [class.warn]="acct.clientStatus === 'ON_HOLD'">
+          {{ acct.clientStatus || 'PROSPECT' }}
+        </span>
+        · {{ acct.gstin || 'no GSTIN' }}
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openClientDirectory()">Back to directory</button>
+      <button type="button" class="btn" (click)="ui.openClientEdit(acct)">Edit</button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="acct.clientStatus !== 'INACTIVE' && acct.clientStatus !== 'CLOSED'"
+        (click)="ui.requestArchiveAccount(acct)"
+      >
+        Archive
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmAccount?.id === acct.id">
+    <h3>Archive {{ acct.name }}?</h3>
+    <p class="hint">
+      Soft archive sets status to <strong>INACTIVE</strong>. The client stays in the database and appears under the
+      Archived filter. No hard delete.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchiveAccount()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchiveAccount()">Cancel</button>
+    </div>
+  </section>
+
+  <div class="lifecycle drawer-tabs" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.accountTab === 'overview'" (click)="ui.accountTab = 'overview'; ui.notifyUi()">
+      Overview
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountTab === 'contacts'" (click)="ui.accountTab = 'contacts'; ui.notifyUi()">
+      Contacts
+    </button>
+    <button
+      *ngIf="ui.isPracticeFirm()"
+      type="button"
+      class="chip"
+      [class.active]="ui.accountTab === 'services'"
+      (click)="ui.accountTab = 'services'; ui.notifyUi()"
+    >
+      Services
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountTab === 'work'" (click)="ui.accountTab = 'work'; ui.notifyUi()">
+      Work
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.accountTab === 'compliance'"
+      (click)="ui.accountTab = 'compliance'; ui.notifyUi()"
+    >
+      Compliance
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountTab === 'documents'" (click)="ui.accountTab = 'documents'; ui.notifyUi()">
+      Docs
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountTab === 'finance'" (click)="ui.accountTab = 'finance'; ui.notifyUi()">
+      Finance
+    </button>
+    <button
+      *ngIf="ui.isPracticeFirm()"
+      type="button"
+      class="chip"
+      [class.active]="ui.accountTab === 'communications'"
+      (click)="ui.accountTab = 'communications'; ui.notifyUi()"
+    >
+      Comms
+    </button>
+    <button type="button" class="chip" [class.active]="ui.accountTab === 'timeline'" (click)="ui.accountTab = 'timeline'; ui.notifyUi()">
+      Timeline
+    </button>
+  </div>
+
+  <section class="panel" *ngIf="ui.accountTab === 'overview'">
+    <dl class="meta">
+      <div><dt>Entity</dt><dd>{{ acct.entityType || '—' }}</dd></div>
+      <div><dt>Status</dt><dd>{{ acct.clientStatus || '—' }}</dd></div>
+      <div><dt>PAN</dt><dd>{{ acct.pan || '—' }}</dd></div>
+      <div><dt>TAN</dt><dd>{{ acct.tan || '—' }}</dd></div>
+      <div *ngIf="ui.entityShowsCin(acct.entityType)"><dt>CIN</dt><dd>{{ acct.cin || '—' }}</dd></div>
+      <div *ngIf="ui.entityShowsLlpin(acct.entityType)"><dt>LLPIN</dt><dd>{{ acct.llpin || '—' }}</dd></div>
+      <div><dt>GSTIN</dt><dd>{{ acct.gstin || '—' }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ acct.phone || '—' }}</dd></div>
+      <div><dt>Email</dt><dd>{{ acct.email || '—' }}</dd></div>
+      <div><dt>State / PIN</dt><dd>{{ acct.stateCode || '—' }} {{ acct.pincode || '' }}</dd></div>
+      <div><dt>Contacts</dt><dd>{{ ui.contacts.length }}</dd></div>
+      <div><dt>Linked leads</dt><dd>{{ ui.accountSummaryRows('leads').length }}</dd></div>
+      <div><dt>Opportunities</dt><dd>{{ ui.accountSummaryRows('opportunities').length }}</dd></div>
+    </dl>
+
+    <section>
+      <h3>Linked leads</h3>
+      <ul class="member-list">
+        <li *ngFor="let L of ui.accountSummaryRows('leads')">
+          <strong>#{{ L['id'] }}</strong>
+          <span class="muted">{{ L['title'] }} · {{ L['status'] }}</span>
+        </li>
+        <li *ngIf="!ui.accountSummaryRows('leads').length" class="muted">No linked leads.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Opportunities</h3>
+      <ul class="member-list">
+        <li *ngFor="let o of ui.accountSummaryRows('opportunities')">
+          <strong>#{{ o['id'] }}</strong>
+          <span class="muted">{{ o['name'] }} · {{ o['status'] }} · {{ o['amount'] ?? '—' }}</span>
+        </li>
+        <li *ngIf="!ui.accountSummaryRows('opportunities').length" class="muted">No opportunities.</li>
+      </ul>
+    </section>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'contacts'">
+    <div class="row between wrap" style="margin-bottom: 0.75rem">
+      <h3 style="margin: 0">Contacts</h3>
+      <button type="button" class="btn primary" (click)="ui.startCreateContact()">Add contact</button>
+    </div>
+
+    <form class="form" *ngIf="ui.showContactEditor" (ngSubmit)="ui.createContact()" style="margin-bottom: 1rem">
+      <h3>{{ ui.contactEditingId ? 'Edit contact' : 'New contact' }}</h3>
+      <label>Name * <input required [(ngModel)]="ui.contactForm.displayName" name="ctName" /></label>
+      <label>Title <input [(ngModel)]="ui.contactForm.title" name="ctTitle" placeholder="Purchase Manager" /></label>
+      <div class="row wrap">
+        <label>Phone <input [(ngModel)]="ui.contactForm.phone" name="ctPhone" /></label>
+        <label>Email <input type="email" [(ngModel)]="ui.contactForm.email" name="ctEmail" /></label>
+      </div>
+      <div class="row wrap">
+        <button type="submit" class="btn primary" [disabled]="ui.busy">Save contact</button>
+        <button type="button" class="btn" (click)="ui.cancelContactEditor()">Cancel</button>
+      </div>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Title</th>
+            <th>Phone</th>
+            <th>Email</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of ui.contacts; trackBy: ui.trackById">
+            <td>{{ c.displayName }}</td>
+            <td class="muted">{{ c.title || '—' }}</td>
+            <td>{{ c.phone || '—' }}</td>
+            <td class="muted">{{ c.email || '—' }}</td>
+            <td>
+              <button type="button" class="btn ghost" (click)="ui.startEditContact(c)">Edit</button>
+            </td>
+          </tr>
+          <tr *ngIf="!ui.contacts.length">
+            <td colspan="5" class="muted">No contacts — add one for this client.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'services' && ui.isPracticeFirm()">
+    <p class="hint">Client service subscriptions / retainership. Pick from firm catalogue.</p>
+    <form class="form" (ngSubmit)="ui.createPracticeSubscription()">
+      <label>
+        Catalogue service
+        <select [(ngModel)]="ui.subscriptionForm.serviceItemId" name="subSvc">
+          <option [ngValue]="null">Custom name</option>
+          <option *ngFor="let s of ui.practiceServices" [ngValue]="s['id']">
+            {{ s['code'] }} — {{ s['name'] }}
+          </option>
+        </select>
+      </label>
+      <label *ngIf="ui.subscriptionForm.serviceItemId == null">
+        Service name
+        <input [(ngModel)]="ui.subscriptionForm.serviceName" name="subName" />
+      </label>
+      <div class="row wrap">
+        <label>Fee <input type="number" [(ngModel)]="ui.subscriptionForm.feeAmount" name="subFee" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.subscriptionForm.feeFrequency" name="subFreq">
+            <option value="ONE_TIME">ONE_TIME</option>
+            <option value="MONTHLY">MONTHLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="YEARLY">YEARLY</option>
+          </select>
+        </label>
+        <label class="row">
+          <input type="checkbox" [(ngModel)]="ui.subscriptionForm.retainership" name="subRet" /> Retainership
+        </label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Attach service</button>
+    </form>
+    <ul class="member-list" style="margin-top: 0.75rem">
+      <li *ngFor="let s of ui.practiceSubscriptions">
+        <strong>{{ s['serviceName'] }}</strong>
+        <span class="muted">
+          {{ s['status'] }} · ₹{{ s['feeAmount'] }} / {{ s['feeFrequency'] }}
+          <span *ngIf="s['retainership']"> · retainership</span>
+        </span>
+        <button type="button" class="btn ghost" (click)="ui.deletePracticeSubscription(s['id'])">Remove</button>
+      </li>
+      <li *ngIf="!ui.practiceSubscriptions.length" class="muted">No subscriptions on this client.</li>
+    </ul>
+    <button type="button" class="btn" (click)="ui.setModule('catalogue')">Open catalogue</button>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'work'">
+    <p class="hint" *ngIf="ui.isPracticeFirm()">Practice assignments / tasks for this client.</p>
+    <ul class="member-list" *ngIf="ui.isPracticeFirm()">
+      <li *ngFor="let a of ui.practiceAssignments">
+        <strong>#{{ a['id'] }}</strong>
+        <span class="muted">{{ a['title'] }} · {{ a['periodKey'] }} · {{ a['status'] }} · due {{ a['dueDate'] || '—' }}</span>
+      </li>
+      <li *ngIf="!ui.practiceAssignments.length" class="muted">No assignments — open Work desk to create or generate.</li>
+    </ul>
+    <button type="button" class="btn" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('work')">Open Work</button>
+    <ul class="member-list">
+      <li *ngFor="let o of ui.accountSummaryRows('opportunities')">
+        <strong>#{{ o['id'] }}</strong>
+        <span class="muted">{{ o['name'] }} · {{ o['status'] }}</span>
+      </li>
+      <li *ngIf="!ui.accountSummaryRows('opportunities').length" class="muted">No engagements yet.</li>
+    </ul>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'compliance'">
+    <p class="hint" *ngIf="ui.isPracticeFirm()">Compliance due items for this client. Filing requires acknowledgment confirmation.</p>
+    <ul class="member-list" *ngIf="ui.isPracticeFirm()">
+      <li *ngFor="let a of ui.practiceAssignments">
+        <ng-container *ngIf="a['complianceItemId'] || a['complianceStatus']">
+          <strong>{{ a['title'] }}</strong>
+          <span class="muted"
+            >{{ a['complianceStatus'] || '—' }} · due {{ a['dueDate'] || '—' }} · filed
+            {{ a['filedConfirmed'] ? 'yes' : 'no' }}</span
+          >
+        </ng-container>
+      </li>
+      <li *ngIf="!ui.practiceAssignments.length" class="muted">No compliance assignments yet.</li>
+    </ul>
+    <button type="button" class="btn" *ngIf="ui.isPracticeFirm()" (click)="ui.setModule('compliance')">Open Compliance</button>
+    <p class="hint" *ngIf="!ui.isPracticeFirm()">Statutory compliance calendar is for CA/CS practice workspaces.</p>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'documents'">
+    <p class="hint" *ngIf="!ui.isPracticeFirm()">Document vault is for CA/CS practice workspaces.</p>
+    <ng-container *ngIf="ui.isPracticeFirm()">
+      <div class="row wrap" style="margin-bottom: 0.75rem">
+        <button type="button" class="btn" (click)="ui.ensurePracticeClientFolders()">Ensure FY folders</button>
+        <button type="button" class="btn ghost" (click)="ui.seedPracticeDocumentCategories()">Seed categories</button>
+        <button type="button" class="btn ghost" (click)="ui.loadPracticeClientDocuments(acct.id)">Refresh</button>
+        <button type="button" class="btn" (click)="ui.setModule('documents')">Open Docs desk</button>
+      </div>
+      <section>
+        <h3>Folders</h3>
+        <ul class="member-list">
+          <li *ngFor="let f of ui.practiceDocumentFolders">
+            <strong>{{ f['name'] }}</strong>
+            <span class="muted">FY {{ f['fiscalYear'] }} · #{{ f['id'] }}</span>
+          </li>
+          <li *ngIf="!ui.practiceDocumentFolders.length" class="muted">No folders yet — ensure FY folders.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Documents</h3>
+        <ul class="member-list">
+          <li *ngFor="let d of ui.practiceDocuments">
+            <strong>{{ d['title'] }}</strong>
+            <span class="muted">v{{ d['currentVersion'] }} · {{ d['fileName'] }}</span>
+            <span class="row wrap">
+              <button type="button" class="btn ghost" (click)="ui.openPracticeDocumentPreview($any(d['id']))">Preview</button>
+              <button type="button" class="btn ghost" (click)="ui.openPracticeDocumentDownload($any(d['id']))">Download</button>
+            </span>
+          </li>
+          <li *ngIf="!ui.practiceDocuments.length" class="muted">No documents yet.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Requests</h3>
+        <ul class="member-list">
+          <li *ngFor="let r of ui.practiceDocumentRequests">
+            <strong>{{ r['title'] }}</strong>
+            <span class="muted">{{ r['status'] }} · received {{ r['receivedCount'] || 0 }}</span>
+          </li>
+          <li *ngIf="!ui.practiceDocumentRequests.length" class="muted">No requests for this client.</li>
+        </ul>
+      </section>
+    </ng-container>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'finance'">
+    <p class="hint" *ngIf="!ui.isPracticeFirm()">Practice invoices are for CA/CS practice workspaces.</p>
+    <ng-container *ngIf="ui.isPracticeFirm()">
+      <div class="row wrap" style="margin-bottom: 0.75rem">
+        <button type="button" class="btn" (click)="ui.loadPracticeInvoices(acct.id)">Refresh invoices</button>
+        <button type="button" class="btn" (click)="ui.setModule('finance')">Open Finance desk</button>
+      </div>
+      <ul class="member-list">
+        <li *ngFor="let inv of ui.practiceInvoices">
+          <strong>{{ inv['invoiceNumber'] }}</strong>
+          <span class="badge">{{ inv['status'] }}</span>
+          <span>₹ {{ inv['totalAmount'] }} · due ₹ {{ inv['outstandingAmount'] }}</span>
+        </li>
+        <li *ngIf="!ui.practiceInvoices.length" class="muted">No invoices for this client.</li>
+      </ul>
+    </ng-container>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'communications' && ui.isPracticeFirm()">
+    <form class="form" (ngSubmit)="ui.createPracticeCommunication()" style="margin-bottom: 1rem">
+      <div class="row wrap">
+        <label>
+          Channel
+          <select [(ngModel)]="ui.communicationForm.channel" name="commCh">
+            <option *ngFor="let c of ui.practiceCommChannels" [ngValue]="c">{{ c }}</option>
+          </select>
+        </label>
+        <label>
+          Direction
+          <select [(ngModel)]="ui.communicationForm.direction" name="commDir">
+            <option value="INTERNAL">INTERNAL</option>
+            <option value="INBOUND">INBOUND</option>
+            <option value="OUTBOUND">OUTBOUND</option>
+          </select>
+        </label>
+        <label>Follow-up <input type="datetime-local" [(ngModel)]="ui.communicationForm.followUpAt" name="commFu" /></label>
+      </div>
+      <label>Subject <input [(ngModel)]="ui.communicationForm.subject" name="commSub" /></label>
+      <label>Notes <textarea [(ngModel)]="ui.communicationForm.body" name="commBody" rows="3"></textarea></label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Log communication</button>
+    </form>
+    <ul class="member-list">
+      <li *ngFor="let c of ui.practiceCommunications">
+        <strong>{{ c['channel'] }}</strong>
+        <span class="muted">{{ c['direction'] }} · {{ c['subject'] || '—' }} · {{ c['occurredAt'] }}</span>
+        <p *ngIf="c['body']">{{ c['body'] }}</p>
+      </li>
+      <li *ngIf="!ui.practiceCommunications.length" class="muted">No communications logged.</li>
+    </ul>
+  </section>
+
+  <section class="panel" *ngIf="ui.accountTab === 'timeline'">
+    <section>
+      <h3>Add note</h3>
+      <textarea [(ngModel)]="ui.accountNoteDraft" name="acctNote" rows="3" placeholder="Account note…"></textarea>
+      <button type="button" class="btn" [disabled]="ui.busy || !ui.accountNoteDraft.trim()" (click)="ui.addAccountNote()">
+        Save note
+      </button>
+    </section>
+    <section>
+      <h3>Timeline</h3>
+      <ul class="timeline">
+        <li *ngFor="let item of ui.accountTimeline">
+          <span class="when">{{ item.occurredAt | date: 'short' }}</span>
+          <strong>{{ item.eventType }}</strong>
+          <p>{{ item.summary }}</p>
+        </li>
+        <li *ngIf="!ui.accountTimeline.length" class="muted">No account timeline yet.</li>
+      </ul>
+    </section>
+  </section>
+</ng-container>
+
+<ng-template #loadingClient>
+  <section class="panel">
+    <p class="muted">Loading client…</p>
+    <button type="button" class="btn" (click)="ui.openClientDirectory()">Back to directory</button>
+  </section>
+</ng-template>

@@ -16,6 +16,8 @@ import { DealsDeskComponent } from './features/desks/deals-desk.component';
 import { QuotesDeskComponent } from './features/desks/quotes-desk.component';
 import { InsightsDeskComponent } from './features/desks/insights-desk.component';
 import { AccountsDeskComponent } from './features/desks/accounts-desk.component';
+import { Client360DeskComponent } from './features/desks/client-360-desk.component';
+import { ClientFormDeskComponent } from './features/desks/client-form-desk.component';
 import { CampaignsDeskComponent } from './features/desks/campaigns-desk.component';
 import { CasesDeskComponent } from './features/desks/cases-desk.component';
 import { CommissionDeskComponent } from './features/desks/commission-desk.component';
@@ -46,6 +48,8 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     QuotesDeskComponent,
     InsightsDeskComponent,
     AccountsDeskComponent,
+    ClientFormDeskComponent,
+    Client360DeskComponent,
     CatalogueDeskComponent,
     ProposalsDeskComponent,
     WorkDeskComponent,

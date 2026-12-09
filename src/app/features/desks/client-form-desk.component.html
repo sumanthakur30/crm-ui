@@ -1,0 +1,97 @@
+<header class="page-head">
+  <div>
+    <p class="section-label">{{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}</p>
+    <h2>{{ isEdit ? 'Edit client' : 'Add Client' }}</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      {{ isEdit ? 'Update master fields, then save.' : 'Sectioned client master — entity-conditional tax IDs.' }}
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.openClientDirectory()">Cancel</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="isEdit && ui.accountForm.id"
+      (click)="ui.openClient({ id: ui.accountForm.id!, name: ui.accountForm.name })"
+    >
+      View 360
+    </button>
+  </div>
+</header>
+
+<section class="panel">
+  <form class="form" (ngSubmit)="ui.createAccount()">
+    <div class="form-section">
+      <h3>Identity</h3>
+      <label>Name * <input required [(ngModel)]="ui.accountForm.name" name="aName" placeholder="Acme Pvt Ltd" /></label>
+      <label>Trade name <input [(ngModel)]="ui.accountForm.tradeName" name="aTrade" /></label>
+      <div class="row wrap">
+        <label>
+          Entity type *
+          <select [(ngModel)]="ui.accountForm.entityType" name="aEntity" (ngModelChange)="ui.notifyUi()">
+            <option *ngFor="let t of ui.practiceEntityTypes" [ngValue]="t">{{ t }}</option>
+          </select>
+        </label>
+        <label>
+          Status *
+          <select [(ngModel)]="ui.accountForm.clientStatus" name="aStatus">
+            <option *ngFor="let s of ui.practiceClientStatuses" [ngValue]="s">{{ s }}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>Tax IDs</h3>
+      <div class="row wrap">
+        <label>PAN <input [(ngModel)]="ui.accountForm.pan" name="aPan" /></label>
+        <label>TAN <input [(ngModel)]="ui.accountForm.tan" name="aTan" /></label>
+      </div>
+      <div class="row wrap" *ngIf="ui.entityShowsCin()">
+        <label>CIN <input [(ngModel)]="ui.accountForm.cin" name="aCin" /></label>
+      </div>
+      <div class="row wrap" *ngIf="ui.entityShowsLlpin()">
+        <label>LLPIN <input [(ngModel)]="ui.accountForm.llpin" name="aLlpin" /></label>
+      </div>
+      <label>GSTIN <input [(ngModel)]="ui.accountForm.gstin" name="aGstin" /></label>
+    </div>
+
+    <div class="form-section">
+      <h3>Contact</h3>
+      <div class="row wrap">
+        <label>Phone <input [(ngModel)]="ui.accountForm.phone" name="aPhone" /></label>
+        <label>Email <input type="email" [(ngModel)]="ui.accountForm.email" name="aEmail" /></label>
+      </div>
+      <div class="row wrap">
+        <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
+        <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
+      </div>
+    </div>
+
+    <div class="form-section" *ngIf="ui.isPracticeFirm()">
+      <h3>Practice</h3>
+      <div class="row wrap">
+        <label>
+          Partner owner user id
+          <input [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner" placeholder="partner user id" />
+        </label>
+        <label>
+          Branch
+          <select [(ngModel)]="ui.accountForm.branchId" name="aBranch">
+            <option [ngValue]="null">—</option>
+            <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">
+              {{ b['code'] }} — {{ b['name'] }}
+            </option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="row wrap" style="margin-top: 0.75rem">
+      <button type="submit" class="btn primary" [disabled]="ui.busy">
+        {{ isEdit ? 'Save changes' : 'Save client' }}
+      </button>
+      <button type="button" class="btn" (click)="ui.openClientDirectory()">Cancel</button>
+    </div>
+  </form>
+</section>

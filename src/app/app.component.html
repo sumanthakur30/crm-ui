@@ -2,7 +2,7 @@
 
 <main
   class="layout"
-  [class.drawer-open]="!surveyActive && (!!selectedLead || !!selectedOpp || (module === 'accounts' && !!selectedAccount))"
+  [class.drawer-open]="!surveyActive && (!!selectedLead || !!selectedOpp || (!useClient360Page && module === 'accounts' && !!selectedAccount))"
 >
   <p class="flash ok" *ngIf="!surveyActive && message">{{ message }}</p>
   <p class="flash err" *ngIf="!surveyActive && error">{{ error }}</p>

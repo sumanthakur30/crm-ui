@@ -24,7 +24,13 @@ export class AccountsDeskComponent extends CrmDeskComponentBase {
 
   override ngOnInit(): void {
     super.ngOnInit();
+    this.ui.closeAccount();
     // Always reload when the Clients desk mounts (OnPush can miss a prior notify).
     this.ui.loadAccounts();
+  }
+
+  setStatus(status: string): void {
+    this.ui.accountStatusFilter = status;
+    this.ui.notifyUi();
   }
 }
