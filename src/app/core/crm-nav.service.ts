@@ -23,6 +23,11 @@ export type CrmModuleId =
   | 'policies'
   | 'renewals'
   | 'commission'
+  | 'motorDashboard'
+  | 'vehicles'
+  | 'motorPolicies'
+  | 'motorQuotes'
+  | 'motorClaims'
   | 'enterprise';
 
 export const CRM_MODULES: CrmModuleId[] = [
@@ -47,6 +52,11 @@ export const CRM_MODULES: CrmModuleId[] = [
   'policies',
   'renewals',
   'commission',
+  'motorDashboard',
+  'vehicles',
+  'motorPolicies',
+  'motorQuotes',
+  'motorClaims',
   'enterprise',
 ];
 
@@ -74,6 +84,11 @@ const GROWTH_MODULES: readonly CrmModuleId[] = [
   'policies',
   'renewals',
   'commission',
+  'motorDashboard',
+  'vehicles',
+  'motorPolicies',
+  'motorQuotes',
+  'motorClaims',
   'enterprise',
 ];
 /** Always-visible secondary groups — not primary tabs. */

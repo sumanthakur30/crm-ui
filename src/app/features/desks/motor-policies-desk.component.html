@@ -1,0 +1,188 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Motor policy</h2>
+    <p class="hint">
+      Extends the existing policy book with product type MOTOR / MOTOR_FLEET. Attach one vehicle
+      (individual) or many (fleet schedule).
+    </p>
+    <form class="form" (ngSubmit)="ui.createMotorPolicy()">
+      <label>
+        Account id *
+        <input type="number" required [(ngModel)]="ui.motorPolicyForm.accountId" name="mpAcct" />
+      </label>
+      <label>Policy number <input [(ngModel)]="ui.motorPolicyForm.policyNumber" name="mpNum" /></label>
+      <div class="row wrap">
+        <label>
+          Product
+          <select [(ngModel)]="ui.motorPolicyForm.productType" name="mpProd">
+            <option value="MOTOR">MOTOR</option>
+            <option value="MOTOR_FLEET">MOTOR_FLEET</option>
+          </select>
+        </label>
+        <label>Insurer <input [(ngModel)]="ui.motorPolicyForm.insurerCode" name="mpIns" placeholder="HDFC" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Premium <input type="number" [(ngModel)]="ui.motorPolicyForm.premiumAmount" name="mpPrem" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.motorPolicyForm.premiumFrequency" name="mpFreq">
+            <option value="YEARLY">YEARLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="MONTHLY">MONTHLY</option>
+          </select>
+        </label>
+      </div>
+      <div class="row wrap">
+        <label>Start <input type="date" [(ngModel)]="ui.motorPolicyForm.startDate" name="mpStart" /></label>
+        <label>End / renewal <input type="date" [(ngModel)]="ui.motorPolicyForm.endDate" name="mpEnd" /></label>
+      </div>
+      <label>
+        Attach vehicle id (optional)
+        <input type="number" [(ngModel)]="ui.motorPolicyForm.vehicleId" name="mpVeh" placeholder="From Vehicle Register" />
+      </label>
+      <div class="row wrap">
+        <label>
+          Cover
+          <select [(ngModel)]="ui.motorPolicyForm.coverType" name="mpCover">
+            <option value="COMPREHENSIVE">COMPREHENSIVE</option>
+            <option value="THIRD_PARTY">THIRD_PARTY</option>
+            <option value="OWN_DAMAGE">OWN_DAMAGE</option>
+          </select>
+        </label>
+        <label>IDV <input type="number" [(ngModel)]="ui.motorPolicyForm.idvAmount" name="mpIdv" /></label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save draft</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Filters</h2>
+    <div class="row wrap">
+      <select [(ngModel)]="ui.motorPolicyFilterStatus" name="mpStatus" (ngModelChange)="ui.loadMotorPolicies()">
+        <option value="">All statuses</option>
+        <option value="DRAFT">DRAFT</option>
+        <option value="ACTIVE">ACTIVE</option>
+        <option value="LAPSED">LAPSED</option>
+        <option value="CANCELLED">CANCELLED</option>
+        <option value="EXPIRED">EXPIRED</option>
+        <option value="RENEWED">RENEWED</option>
+      </select>
+      <input
+        type="number"
+        [(ngModel)]="ui.motorPolicyFilterAccountId"
+        name="mpFilterAcct"
+        placeholder="Account id"
+        (keyup.enter)="ui.loadMotorPolicies()"
+      />
+      <input
+        [(ngModel)]="ui.motorPolicyFilterQ"
+        name="mpQ"
+        placeholder="Search #"
+        (keyup.enter)="ui.loadMotorPolicies()"
+      />
+      <button type="button" class="btn" (click)="ui.loadMotorPolicies()">Refresh</button>
+    </div>
+    <p class="hint" style="margin-top: 0.75rem">
+      Showing MOTOR / MOTOR_FLEET policies only. Generic insurance desk remains under Growth → Policies.
+    </p>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Motor policies</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Number</th>
+          <th>Account</th>
+          <th>Product</th>
+          <th>Status</th>
+          <th>Premium</th>
+          <th>Next renewal</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of ui.motorPolicies; trackBy: ui.trackById">
+          <td>{{ p.id }}</td>
+          <td>{{ p.policyNumber || '—' }}</td>
+          <td>{{ p.accountId }}</td>
+          <td>{{ p.productType || '—' }}</td>
+          <td>{{ p.status }}</td>
+          <td>{{ p.premiumAmount ?? '—' }} {{ p.currency || '' }}</td>
+          <td>{{ p.nextRenewalDate || '—' }}</td>
+          <td class="row wrap">
+            <button type="button" class="btn ghost" (click)="ui.selectMotorPolicy(p)">Schedule</button>
+            <button
+              type="button"
+              class="btn ghost"
+              *ngIf="p.status === 'DRAFT' || p.status === 'EXPIRED' || p.status === 'LAPSED'"
+              (click)="ui.activateMotorPolicy(p)"
+            >
+              Activate
+            </button>
+            <button type="button" class="btn ghost" (click)="ui.deleteMotorPolicy(p)">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.motorPolicies.length">
+          <td colspan="8" class="muted">No motor policies yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" *ngIf="ui.selectedMotorPolicy as pol">
+  <div class="row between wrap">
+    <h2>Vehicle schedule · policy #{{ pol.id }}</h2>
+    <button
+      type="button"
+      class="btn ghost"
+      (click)="ui.selectedMotorPolicy = null; ui.policyVehicles = []; ui.notifyUi()"
+    >
+      Clear
+    </button>
+  </div>
+  <div class="row wrap" style="margin-top: 0.5rem">
+    <input type="number" [(ngModel)]="ui.policyVehicleForm.vehicleId" name="pvVeh" placeholder="Vehicle id" />
+    <select [(ngModel)]="ui.policyVehicleForm.coverType" name="pvCover">
+      <option value="COMPREHENSIVE">COMPREHENSIVE</option>
+      <option value="THIRD_PARTY">THIRD_PARTY</option>
+      <option value="OWN_DAMAGE">OWN_DAMAGE</option>
+    </select>
+    <input type="number" [(ngModel)]="ui.policyVehicleForm.idvAmount" name="pvIdv" placeholder="IDV" />
+    <button type="button" class="btn" (click)="ui.attachPolicyVehicle()">Add to schedule</button>
+  </div>
+  <div class="table-wrap" style="margin-top: 0.75rem">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Vehicle</th>
+          <th>Reg</th>
+          <th>Cover</th>
+          <th>IDV</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let row of ui.policyVehicles; trackBy: ui.trackById">
+          <td>{{ row.scheduleNo }}</td>
+          <td>{{ row.vehicleId }}</td>
+          <td>{{ row.vehicle?.registrationDisplay || row.vehicle?.registrationNumber || '—' }}</td>
+          <td>{{ row.coverType || '—' }}</td>
+          <td>{{ row.idvAmount ?? '—' }}</td>
+          <td>
+            <button type="button" class="btn ghost" (click)="ui.detachPolicyVehicle(row.id)">Remove</button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.policyVehicles.length">
+          <td colspan="6" class="muted">No vehicles on this policy yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

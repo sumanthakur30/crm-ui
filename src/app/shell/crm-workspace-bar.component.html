@@ -145,6 +145,33 @@
       <button
         type="button"
         class="sb-toggle"
+        [class.open]="isGroupOpen('motor')"
+        [class.active]="isGroupActive(['motorDashboard', 'vehicles', 'motorPolicies', 'motorQuotes', 'motorClaims'])"
+        (click)="toggleGroup('motor')"
+        *ngIf="ui.can('vehicles') || ui.can('motorPolicies') || ui.can('motorDashboard') || ui.can('policies')"
+      >
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M5 17h14v-5l-1.5-4.5A2 2 0 0 0 15.6 6H8.4a2 2 0 0 0-1.9 1.5L5 12v5z" />
+          <circle cx="7.5" cy="17.5" r="1.5" />
+          <circle cx="16.5" cy="17.5" r="1.5" />
+        </svg>
+        <span class="sb-link-label">Motor Insurance</span>
+        <svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+      <div class="sb-children" *ngIf="isGroupOpen('motor')">
+        <a *ngIf="ui.can('motorDashboard')" routerLink="/motor-dashboard" class="sb-link" [class.active]="ui.module === 'motorDashboard'" (click)="onNavClick()">Motor Dashboard</a>
+        <a *ngIf="ui.can('accounts')" routerLink="/accounts" class="sb-link" [class.active]="ui.module === 'accounts'" (click)="onNavClick()">Customers</a>
+        <a *ngIf="ui.can('vehicles')" routerLink="/vehicles" class="sb-link" [class.active]="ui.module === 'vehicles'" (click)="onNavClick()">Vehicle Register</a>
+        <a *ngIf="ui.can('motorPolicies')" routerLink="/motor-policies" class="sb-link" [class.active]="ui.module === 'motorPolicies'" (click)="onNavClick()">Insurance Policies</a>
+        <a *ngIf="ui.can('motorDashboard')" routerLink="/motor-quotes" class="sb-link" [class.active]="ui.module === 'motorQuotes'" (click)="onNavClick()">Quotes <span class="muted">soon</span></a>
+        <a *ngIf="ui.can('motorDashboard')" routerLink="/motor-claims" class="sb-link" [class.active]="ui.module === 'motorClaims'" (click)="onNavClick()">Claims <span class="muted">soon</span></a>
+      </div>
+
+      <button
+        type="button"
+        class="sb-toggle"
         [class.open]="isGroupOpen('growth')"
         [class.active]="isGroupActive(['campaigns', 'policies', 'renewals', 'commission', 'enterprise'])"
         (click)="toggleGroup('growth')"

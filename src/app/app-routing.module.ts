@@ -24,6 +24,10 @@ import { FinanceDeskComponent } from './features/desks/finance-desk.component';
 import { MisDeskComponent } from './features/desks/mis-desk.component';
 import { PortalDeskComponent } from './features/desks/portal-desk.component';
 import { AdvancedDeskComponent } from './features/desks/advanced-desk.component';
+import { MotorDashboardDeskComponent } from './features/desks/motor-dashboard-desk.component';
+import { VehiclesDeskComponent } from './features/desks/vehicles-desk.component';
+import { MotorPoliciesDeskComponent } from './features/desks/motor-policies-desk.component';
+import { MotorStubDeskComponent } from './features/desks/motor-stub-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
 const routes: Routes = [
@@ -52,6 +56,11 @@ const routes: Routes = [
   { path: 'policies', component: PoliciesDeskComponent },
   { path: 'renewals', component: RenewalsDeskComponent },
   { path: 'commission', component: CommissionDeskComponent },
+  { path: 'motor-dashboard', component: MotorDashboardDeskComponent },
+  { path: 'vehicles', component: VehiclesDeskComponent },
+  { path: 'motor-policies', component: MotorPoliciesDeskComponent },
+  { path: 'motor-quotes', component: MotorStubDeskComponent },
+  { path: 'motor-claims', component: MotorStubDeskComponent },
   { path: 'ops', component: OpsDeskComponent },
   { path: 'enterprise', component: EnterpriseDeskComponent },
   { path: '**', redirectTo: 'home' },

@@ -27,8 +27,10 @@ import {
   CrmContact,
   CrmPolicy,
   CrmPolicyRenewal,
+  CrmPolicyVehicle,
   CrmRenewalBoard,
   CrmTag,
+  CrmVehicle,
   EntitlementsSnapshot,
   FieldForceEmbedConfig,
   ImportResult,
@@ -799,6 +801,54 @@ export class AppComponent implements OnInit, OnDestroy {
   };
   lastIssuedPolicy: CrmPolicy | null = null;
 
+  /** Motor Insurance Phase 1 — vehicle register + motor policy schedule. */
+  vehicles: CrmVehicle[] = [];
+  selectedVehicle: CrmVehicle | null = null;
+  vehicleFilterAccountId: number | null = null;
+  vehicleFilterQ = '';
+  vehicleRegWarning = '';
+  vehicleForm = {
+    registrationNumber: '',
+    accountId: null as number | null,
+    make: '',
+    model: '',
+    variant: '',
+    manufacturingYear: null as number | null,
+    vehicleClass: 'PRIVATE_CAR',
+    fuelType: '',
+    chassisNumber: '',
+    engineNumber: '',
+    rtoCode: '',
+  };
+  vehicleOwnerForm = {
+    accountId: null as number | null,
+    ownershipRole: 'REGISTERED_OWNER',
+  };
+  motorPolicies: CrmPolicy[] = [];
+  selectedMotorPolicy: CrmPolicy | null = null;
+  policyVehicles: CrmPolicyVehicle[] = [];
+  motorPolicyFilterStatus = '';
+  motorPolicyFilterAccountId: number | null = null;
+  motorPolicyFilterQ = '';
+  motorPolicyForm = {
+    accountId: null as number | null,
+    policyNumber: '',
+    productType: 'MOTOR',
+    insurerCode: '',
+    premiumAmount: null as number | null,
+    premiumFrequency: 'YEARLY',
+    startDate: '',
+    endDate: '',
+    vehicleId: null as number | null,
+    coverType: 'COMPREHENSIVE',
+    idvAmount: null as number | null,
+  };
+  policyVehicleForm = {
+    vehicleId: null as number | null,
+    coverType: 'COMPREHENSIVE',
+    idvAmount: null as number | null,
+  };
+
   importFile: File | null = null;
   importResult: ImportResult | null = null;
   assignRoundRobin = false;
@@ -901,6 +951,15 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (m === 'commission') {
       return 'commission';
+    }
+    if (m === 'motorDashboard') {
+      return 'motorDashboard';
+    }
+    if (m === 'vehicles') {
+      return 'vehicles';
+    }
+    if (m === 'motorPolicies' || m === 'motorQuotes' || m === 'motorClaims') {
+      return 'motorPolicies';
     }
     return null;
   }
@@ -1145,6 +1204,19 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadCommissionRules();
       this.loadCommissionEntries();
       this.loadInsuranceSummary();
+    } else if (m === 'vehicles') {
+      this.loadVehicles();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'motorPolicies') {
+      this.loadMotorPolicies();
+      this.loadVehicles();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'motorDashboard' || m === 'motorQuotes' || m === 'motorClaims') {
+      /* stub / landing — no fake KPI fetch */
     } else if (m === 'enterprise') {
       this.loadEnterprise();
       this.loadDuplicateRules();
@@ -1319,6 +1391,11 @@ export class AppComponent implements OnInit, OnDestroy {
       policies: 'Policies',
       renewals: 'Renewals',
       commission: 'Commission',
+      motorDashboard: 'Motor Dashboard',
+      vehicles: 'Vehicle Register',
+      motorPolicies: 'Insurance Policies',
+      motorQuotes: 'Quotes',
+      motorClaims: 'Claims',
       ops: 'Ops',
       enterprise: 'AI / Enterprise',
     };
@@ -6226,6 +6303,401 @@ export class AppComponent implements OnInit, OnDestroy {
     const v = block[key];
     const n = typeof v === 'number' ? v : Number(v);
     return Number.isFinite(n) ? n : 0;
+  }
+
+  // —— Motor Insurance Phase 1 ——
+  loadVehicles(): void {
+    if (!this.can('vehicles')) {
+      this.vehicles = [];
+      return;
+    }
+    this.api
+      .listVehicles({
+        accountId: this.vehicleFilterAccountId ?? undefined,
+        q: this.vehicleFilterQ || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.vehicles = rows || [];
+          this.touchUi();
+        },
+        error: (err) => this.setError(err, 'Vehicles failed to load'),
+      });
+  }
+
+  onVehicleRegDraftChange(): void {
+    this.vehicleRegWarning = '';
+    this.touchUi();
+  }
+
+  checkVehicleRegistration(): void {
+    const reg = (this.vehicleForm.registrationNumber || '').trim();
+    if (!reg || !this.can('vehicles')) {
+      this.vehicleRegWarning = '';
+      return;
+    }
+    this.api.checkVehicleRegistration(reg).subscribe({
+      next: (check) => {
+        this.vehicleRegWarning = check?.exists ? check.warning || 'Registration already exists' : '';
+        this.touchUi();
+      },
+      error: () => {
+        this.vehicleRegWarning = '';
+      },
+    });
+  }
+
+  createVehicle(): void {
+    if (!this.can('vehicles')) {
+      this.error = this.upgradeHint('Motor vehicles');
+      return;
+    }
+    if (!this.vehicleForm.registrationNumber.trim()) {
+      this.error = 'Registration is required';
+      return;
+    }
+    if (this.vehicleForm.accountId == null) {
+      this.error = 'Customer account id is required';
+      return;
+    }
+    if (this.vehicleRegWarning) {
+      this.error = this.vehicleRegWarning;
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const body: Record<string, unknown> = {
+      registrationNumber: this.vehicleForm.registrationNumber.trim(),
+      accountId: this.vehicleForm.accountId,
+      vehicleClass: this.vehicleForm.vehicleClass || 'PRIVATE_CAR',
+    };
+    if (this.vehicleForm.make.trim()) {
+      body['make'] = this.vehicleForm.make.trim();
+    }
+    if (this.vehicleForm.model.trim()) {
+      body['model'] = this.vehicleForm.model.trim();
+    }
+    if (this.vehicleForm.variant.trim()) {
+      body['variant'] = this.vehicleForm.variant.trim();
+    }
+    if (this.vehicleForm.manufacturingYear != null) {
+      body['manufacturingYear'] = this.vehicleForm.manufacturingYear;
+    }
+    if (this.vehicleForm.fuelType.trim()) {
+      body['fuelType'] = this.vehicleForm.fuelType.trim();
+    }
+    if (this.vehicleForm.chassisNumber.trim()) {
+      body['chassisNumber'] = this.vehicleForm.chassisNumber.trim();
+    }
+    if (this.vehicleForm.engineNumber.trim()) {
+      body['engineNumber'] = this.vehicleForm.engineNumber.trim();
+    }
+    if (this.vehicleForm.rtoCode.trim()) {
+      body['rtoCode'] = this.vehicleForm.rtoCode.trim();
+    }
+    this.api.createVehicle(body).subscribe({
+      next: (created) => {
+        this.busy = false;
+        this.message = `Vehicle #${created.id} registered`;
+        this.vehicleForm = {
+          registrationNumber: '',
+          accountId: this.vehicleForm.accountId,
+          make: '',
+          model: '',
+          variant: '',
+          manufacturingYear: null,
+          vehicleClass: 'PRIVATE_CAR',
+          fuelType: '',
+          chassisNumber: '',
+          engineNumber: '',
+          rtoCode: '',
+        };
+        this.vehicleRegWarning = '';
+        this.loadVehicles();
+        if (created?.id) {
+          this.selectVehicle(created);
+        }
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create vehicle failed');
+      },
+    });
+  }
+
+  selectVehicle(v: CrmVehicle): void {
+    this.selectedVehicle = v;
+    this.api.getVehicle(v.id).subscribe({
+      next: (full) => {
+        this.selectedVehicle = full;
+        this.touchUi();
+      },
+      error: () => this.touchUi(),
+    });
+  }
+
+  addVehicleOwner(): void {
+    if (!this.selectedVehicle) {
+      this.error = 'Select a vehicle first';
+      return;
+    }
+    if (this.vehicleOwnerForm.accountId == null) {
+      this.error = 'Account id is required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .addVehicleOwner(this.selectedVehicle.id, {
+        accountId: this.vehicleOwnerForm.accountId,
+        ownershipRole: this.vehicleOwnerForm.ownershipRole || 'REGISTERED_OWNER',
+        isPrimary: true,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Customer linked to vehicle';
+          this.selectVehicle(this.selectedVehicle!);
+          this.loadVehicles();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Link customer failed');
+        },
+      });
+  }
+
+  endVehicleOwner(ownershipId: number): void {
+    if (!this.selectedVehicle) {
+      return;
+    }
+    this.api.endVehicleOwner(this.selectedVehicle.id, ownershipId).subscribe({
+      next: () => {
+        this.message = 'Ownership ended';
+        this.selectVehicle(this.selectedVehicle!);
+        this.loadVehicles();
+      },
+      error: (err) => this.setError(err, 'End ownership failed'),
+    });
+  }
+
+  deleteVehicle(id: number): void {
+    if (!confirm(`Soft-delete vehicle #${id}?`)) {
+      return;
+    }
+    this.api.deleteVehicle(id).subscribe({
+      next: () => {
+        this.message = `Vehicle #${id} deleted`;
+        if (this.selectedVehicle?.id === id) {
+          this.selectedVehicle = null;
+        }
+        this.loadVehicles();
+      },
+      error: (err) => this.setError(err, 'Delete vehicle failed'),
+    });
+  }
+
+  loadMotorPolicies(): void {
+    if (!this.can('motorPolicies') && !this.can('policies')) {
+      this.motorPolicies = [];
+      return;
+    }
+    this.api
+      .listPolicies({
+        status: this.motorPolicyFilterStatus || undefined,
+        accountId: this.motorPolicyFilterAccountId ?? undefined,
+        q: this.motorPolicyFilterQ || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          const all = rows || [];
+          this.motorPolicies = all.filter((p) => {
+            const t = (p.productType || '').toUpperCase();
+            return t === 'MOTOR' || t === 'MOTOR_FLEET' || t.startsWith('MOTOR');
+          });
+          this.touchUi();
+        },
+        error: (err) => this.setError(err, 'Motor policies failed to load'),
+      });
+  }
+
+  createMotorPolicy(): void {
+    if (!this.can('motorPolicies') && !this.can('policies')) {
+      this.error = this.upgradeHint('Motor policies');
+      return;
+    }
+    if (this.motorPolicyForm.accountId == null) {
+      this.error = 'Account id is required';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const body: Record<string, unknown> = {
+      accountId: this.motorPolicyForm.accountId,
+      productType: this.motorPolicyForm.productType || 'MOTOR',
+      premiumFrequency: this.motorPolicyForm.premiumFrequency || 'YEARLY',
+    };
+    if (this.motorPolicyForm.policyNumber.trim()) {
+      body['policyNumber'] = this.motorPolicyForm.policyNumber.trim();
+    }
+    if (this.motorPolicyForm.insurerCode.trim()) {
+      body['insurerCode'] = this.motorPolicyForm.insurerCode.trim();
+    }
+    if (this.motorPolicyForm.premiumAmount != null) {
+      body['premiumAmount'] = this.motorPolicyForm.premiumAmount;
+    }
+    if (this.motorPolicyForm.startDate) {
+      body['startDate'] = this.motorPolicyForm.startDate;
+    }
+    if (this.motorPolicyForm.endDate) {
+      body['endDate'] = this.motorPolicyForm.endDate;
+    }
+    this.api.createPolicy(body).subscribe({
+      next: (created) => {
+        const vehicleId = this.motorPolicyForm.vehicleId;
+        const finish = () => {
+          this.busy = false;
+          this.message = `Motor policy #${created.id} created`;
+          this.motorPolicyForm = {
+            accountId: this.motorPolicyForm.accountId,
+            policyNumber: '',
+            productType: 'MOTOR',
+            insurerCode: '',
+            premiumAmount: null,
+            premiumFrequency: 'YEARLY',
+            startDate: '',
+            endDate: '',
+            vehicleId: null,
+            coverType: 'COMPREHENSIVE',
+            idvAmount: null,
+          };
+          this.loadMotorPolicies();
+          this.selectMotorPolicy(created);
+        };
+        if (vehicleId != null) {
+          this.api
+            .attachPolicyVehicle(created.id, {
+              vehicleId,
+              coverType: this.motorPolicyForm.coverType || 'COMPREHENSIVE',
+              idvAmount: this.motorPolicyForm.idvAmount,
+            })
+            .subscribe({
+              next: () => finish(),
+              error: (err) => {
+                this.busy = false;
+                this.setError(err, 'Policy created but vehicle attach failed');
+                this.loadMotorPolicies();
+              },
+            });
+        } else {
+          finish();
+        }
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create motor policy failed');
+      },
+    });
+  }
+
+  selectMotorPolicy(p: CrmPolicy): void {
+    this.selectedMotorPolicy = p;
+    this.loadPolicyVehicles(p.id);
+  }
+
+  activateMotorPolicy(p: CrmPolicy): void {
+    this.busy = true;
+    this.api.activatePolicy(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Policy #${p.id} activated`;
+        this.loadMotorPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Activate policy failed');
+      },
+    });
+  }
+
+  deleteMotorPolicy(p: CrmPolicy): void {
+    if (!confirm(`Soft-delete motor policy #${p.id}?`)) {
+      return;
+    }
+    this.busy = true;
+    this.api.deletePolicy(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Policy #${p.id} deleted`;
+        if (this.selectedMotorPolicy?.id === p.id) {
+          this.selectedMotorPolicy = null;
+          this.policyVehicles = [];
+        }
+        this.loadMotorPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete policy failed');
+      },
+    });
+  }
+
+  loadPolicyVehicles(policyId: number): void {
+    this.api.listPolicyVehicles(policyId).subscribe({
+      next: (rows) => {
+        this.policyVehicles = rows || [];
+        this.touchUi();
+      },
+      error: (err) => this.setError(err, 'Policy schedule failed to load'),
+    });
+  }
+
+  attachPolicyVehicle(): void {
+    if (!this.selectedMotorPolicy) {
+      this.error = 'Select a motor policy first';
+      return;
+    }
+    if (this.policyVehicleForm.vehicleId == null) {
+      this.error = 'Vehicle id is required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      vehicleId: this.policyVehicleForm.vehicleId,
+      coverType: this.policyVehicleForm.coverType || 'COMPREHENSIVE',
+    };
+    if (this.policyVehicleForm.idvAmount != null) {
+      body['idvAmount'] = this.policyVehicleForm.idvAmount;
+    }
+    this.api.attachPolicyVehicle(this.selectedMotorPolicy.id, body).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Vehicle added to schedule';
+        this.policyVehicleForm = {
+          vehicleId: null,
+          coverType: 'COMPREHENSIVE',
+          idvAmount: null,
+        };
+        this.loadPolicyVehicles(this.selectedMotorPolicy!.id);
+        this.loadMotorPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Attach vehicle failed');
+      },
+    });
+  }
+
+  detachPolicyVehicle(linkId: number): void {
+    if (!this.selectedMotorPolicy) {
+      return;
+    }
+    this.api.detachPolicyVehicle(this.selectedMotorPolicy.id, linkId).subscribe({
+      next: () => {
+        this.message = 'Vehicle removed from schedule';
+        this.loadPolicyVehicles(this.selectedMotorPolicy!.id);
+      },
+      error: (err) => this.setError(err, 'Detach vehicle failed'),
+    });
   }
 
   openIssuePolicy(): void {

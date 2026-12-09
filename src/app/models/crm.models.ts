@@ -200,6 +200,9 @@ export interface EntitlementsSnapshot {
     policies?: boolean;
     renewals?: boolean;
     commission?: boolean;
+    motorDashboard?: boolean;
+    vehicles?: boolean;
+    motorPolicies?: boolean;
   };
 }
 
@@ -445,6 +448,67 @@ export interface CrmPolicy {
   externalRefs?: Record<string, unknown>;
   createdAt?: string | null;
   updatedAt?: string | null;
+}
+
+/** Motor vehicle register (FEATURE_CRM_INSURANCE / Motor Insurance Phase 1). */
+export interface CrmVehicleOwner {
+  id: number;
+  vehicleId: number;
+  accountId: number;
+  ownershipRole?: string;
+  isPrimary?: boolean;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  attributes?: Record<string, unknown>;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface CrmVehicle {
+  id: number;
+  registrationNumber: string;
+  registrationDisplay?: string | null;
+  make?: string | null;
+  model?: string | null;
+  variant?: string | null;
+  manufacturingYear?: number | null;
+  fuelType?: string | null;
+  vehicleClass?: string | null;
+  chassisNumber?: string | null;
+  engineNumber?: string | null;
+  seatingCapacity?: number | null;
+  cubicCapacity?: number | null;
+  rtoCode?: string | null;
+  attributes?: Record<string, unknown>;
+  currentOwners?: CrmVehicleOwner[];
+  ownerHistory?: CrmVehicleOwner[];
+  primaryAccountId?: number | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  deleted?: boolean;
+}
+
+export interface CrmPolicyVehicle {
+  id: number;
+  policyId: number;
+  vehicleId: number;
+  scheduleNo: number;
+  coverType?: string | null;
+  idvAmount?: number | null;
+  premiumAmount?: number | null;
+  attributes?: Record<string, unknown>;
+  vehicle?: Partial<CrmVehicle> | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  deleted?: boolean;
+}
+
+export interface RegistrationCheck {
+  registrationNumber?: string | null;
+  exists: boolean;
+  vehicleId?: number;
+  registrationDisplay?: string | null;
+  warning?: string;
 }
 
 export interface CrmPolicyRenewal {
