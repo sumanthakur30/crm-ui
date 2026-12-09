@@ -35,6 +35,21 @@
             <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
             <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
           </div>
+          <div class="row wrap" *ngIf="ui.isPracticeFirm()">
+            <label
+              >Partner owner user id
+              <input [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner" placeholder="partner user id"
+            /></label>
+            <label
+              >Branch
+              <select [(ngModel)]="ui.accountForm.branchId" name="aBranch">
+                <option [ngValue]="null">—</option>
+                <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">
+                  {{ b['code'] }} — {{ b['name'] }}
+                </option>
+              </select>
+            </label>
+          </div>
           <button type="submit" class="btn primary" [disabled]="ui.busy">Save client</button>
         </form>
       </section>
@@ -54,6 +69,19 @@
     <div class="grid-2">
       <section class="panel">
         <h2>Clients / Accounts</h2>
+        <div class="row wrap" *ngIf="ui.isPracticeFirm()" style="margin-bottom: 0.5rem">
+          <label>
+            Branch filter
+            <select [(ngModel)]="ui.clientBranchFilterId" name="acctBrFilt" (ngModelChange)="ui.loadAccounts()">
+              <option [ngValue]="null">All</option>
+              <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">{{ b['code'] }}</option>
+            </select>
+          </label>
+          <label class="row" style="align-items: center; gap: 0.35rem">
+            <input type="checkbox" [(ngModel)]="ui.partnerMineOnly" name="acctMine" (ngModelChange)="ui.loadAccounts()" />
+            My partner clients
+          </label>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>

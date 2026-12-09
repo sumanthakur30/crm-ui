@@ -1,0 +1,138 @@
+<div class="row wrap" style="margin-bottom: 0.75rem">
+  <button type="button" class="btn" (click)="ui.loadPracticePortalDesk()">Refresh</button>
+  <span class="muted">Client portal — own firm-linked record only (foundation, not full production portal)</span>
+</div>
+
+<section class="panel compact" *ngIf="ui.portalMe as me">
+  <h2>My profile</h2>
+  <p>
+    <strong>{{ $any(me['profile'])?.name || '—' }}</strong>
+    · {{ $any(me['profile'])?.entityType || '—' }}
+    · {{ $any(me['profile'])?.clientStatus || '—' }}
+  </p>
+  <p class="muted">
+    Portal user {{ $any(me['portalUser'])?.userId }} · scope {{ me['scope'] }} · role {{ me['role'] }}
+  </p>
+</section>
+
+<div class="grid-2">
+  <section class="panel">
+    <h2>Upload to vault</h2>
+    <form class="form" (ngSubmit)="ui.portalUploadDocument()">
+      <label>Title <input required [(ngModel)]="ui.portalUploadForm.title" name="portalTitle" /></label>
+      <label>File name <input [(ngModel)]="ui.portalUploadForm.fileName" name="portalFile" /></label>
+      <label
+        >Text content
+        <textarea rows="4" [(ngModel)]="ui.portalUploadForm.textContent" name="portalText"></textarea>
+      </label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Upload</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Document requests</h2>
+    <table class="table" *ngIf="ui.portalDocumentRequests.length; else noReq">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Due</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of ui.portalDocumentRequests">
+          <td>{{ r['title'] }}</td>
+          <td>{{ r['status'] }}</td>
+          <td>{{ r['dueDate'] || '—' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-template #noReq><p class="muted">No open requests</p></ng-template>
+  </section>
+</div>
+
+<div class="grid-2" style="margin-top: 0.75rem">
+  <section class="panel">
+    <h2>Invoices</h2>
+    <table class="table" *ngIf="ui.portalInvoices.length; else noInv">
+      <thead>
+        <tr>
+          <th>Number</th>
+          <th>Status</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let inv of ui.portalInvoices">
+          <td>{{ inv['invoiceNumber'] }}</td>
+          <td>{{ inv['status'] }}</td>
+          <td>{{ inv['totalAmount'] }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-template #noInv><p class="muted">No invoices</p></ng-template>
+  </section>
+
+  <section class="panel">
+    <h2>Payments</h2>
+    <table class="table" *ngIf="ui.portalPayments.length; else noPay">
+      <thead>
+        <tr>
+          <th>Receipt</th>
+          <th>Amount</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of ui.portalPayments">
+          <td>{{ p['receiptNumber'] }}</td>
+          <td>{{ p['amount'] }}</td>
+          <td>{{ p['paymentDate'] }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-template #noPay><p class="muted">No payments</p></ng-template>
+  </section>
+</div>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <h2>Assignment status</h2>
+  <table class="table" *ngIf="ui.portalAssignments.length; else noAsg">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Status</th>
+        <th>Due</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let a of ui.portalAssignments">
+        <td>{{ a['title'] }}</td>
+        <td>{{ a['status'] }}</td>
+        <td>{{ a['dueDate'] || '—' }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <ng-template #noAsg><p class="muted">No assignments</p></ng-template>
+</section>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <h2>My vault documents</h2>
+  <table class="table" *ngIf="ui.portalDocuments.length; else noDoc">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>FY</th>
+        <th>Version</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let d of ui.portalDocuments">
+        <td>{{ d['title'] || d['fileName'] }}</td>
+        <td>{{ d['fiscalYear'] || '—' }}</td>
+        <td>{{ d['currentVersion'] || '—' }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <ng-template #noDoc><p class="muted">No documents yet</p></ng-template>
+</section>

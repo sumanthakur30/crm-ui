@@ -1,0 +1,224 @@
+<div class="row wrap" style="margin-bottom: 0.75rem">
+  <button type="button" class="btn" (click)="ui.loadPracticeAdvancedDesk()">Refresh</button>
+  <span class="muted"
+    >Phase 7 advanced — branches, partner filter, AI propose/confirm stubs, integration placeholders</span
+  >
+</div>
+
+<div class="grid-2">
+  <section class="panel">
+    <h2>Branches</h2>
+    <form class="form" (ngSubmit)="ui.createPracticeBranch()">
+      <div class="row wrap">
+        <label>Code * <input required [(ngModel)]="ui.branchForm.code" name="brCode" /></label>
+        <label>Name * <input required [(ngModel)]="ui.branchForm.name" name="brName" /></label>
+        <label>City <input [(ngModel)]="ui.branchForm.city" name="brCity" /></label>
+        <label>State <input [(ngModel)]="ui.branchForm.stateCode" name="brState" /></label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Add branch</button>
+    </form>
+    <table class="table" style="margin-top: 0.75rem" *ngIf="ui.practiceBranches.length">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>City</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let b of ui.practiceBranches">
+          <td>{{ b['code'] }}</td>
+          <td>{{ b['name'] }}</td>
+          <td>{{ b['city'] || '—' }}</td>
+          <td>
+            <button type="button" class="btn ghost" (click)="ui.deletePracticeBranch(b['id'])">Delete</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Portal user links (staff)</h2>
+    <form class="form" (ngSubmit)="ui.linkPracticePortalUser()">
+      <div class="row wrap">
+        <label
+          >Account id *
+          <input type="number" required [(ngModel)]="ui.portalLinkForm.accountId" name="puAcc"
+        /></label>
+        <label>User id * <input required [(ngModel)]="ui.portalLinkForm.userId" name="puUser" /></label>
+        <label>Display <input [(ngModel)]="ui.portalLinkForm.displayName" name="puName" /></label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Link CLIENT user</button>
+    </form>
+    <table class="table" style="margin-top: 0.75rem" *ngIf="ui.practicePortalUsers.length">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Account</th>
+          <th>Active</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let u of ui.practicePortalUsers">
+          <td>{{ u['userId'] }}</td>
+          <td>{{ u['accountId'] }}</td>
+          <td>{{ u['active'] }}</td>
+          <td>
+            <button type="button" class="btn ghost" (click)="ui.unlinkPracticePortalUser(u['id'])">Unlink</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <h2>Partner / branch client filter</h2>
+  <div class="row wrap">
+    <label>
+      Branch
+      <select [(ngModel)]="ui.clientBranchFilterId" name="filtBranch" (ngModelChange)="ui.loadAccounts()">
+        <option [ngValue]="null">All branches</option>
+        <option *ngFor="let b of ui.practiceBranches" [ngValue]="b['id']">{{ b['code'] }} — {{ b['name'] }}</option>
+      </select>
+    </label>
+    <label class="row" style="align-items: center; gap: 0.35rem">
+      <input type="checkbox" [(ngModel)]="ui.partnerMineOnly" name="filtMine" (ngModelChange)="ui.loadAccounts()" />
+      My assigned clients only (partnerOwnerUserId = current user)
+    </label>
+    <button type="button" class="btn" (click)="ui.loadAccounts()">Apply</button>
+  </div>
+  <p class="muted">Filtered clients: {{ ui.accounts.length }}</p>
+</section>
+
+<div class="grid-2" style="margin-top: 0.75rem">
+  <section class="panel">
+    <h2>AI assistant (stubs)</h2>
+    <p class="muted">
+      Search / summarize / propose drafts only. Confirm never auto-files returns or auto-approves payments.
+    </p>
+    <div class="row wrap">
+      <input [(ngModel)]="ui.aiSearchQ" name="aiQ" placeholder="Search clients" />
+      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.runPracticeAiSearch()">Search</button>
+    </div>
+    <div class="row wrap" style="margin-top: 0.5rem">
+      <input type="number" [(ngModel)]="ui.aiSummarizeAccountId" name="aiAcc" placeholder="Account id" />
+      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.runPracticeAiSummarize()">Summarize</button>
+    </div>
+    <form class="form" style="margin-top: 0.75rem" (ngSubmit)="ui.proposePracticeAi()">
+      <div class="row wrap">
+        <label>
+          Type
+          <select [(ngModel)]="ui.aiProposeForm.proposalType" name="aiType">
+            <option *ngFor="let t of ui.practiceAiProposalTypes" [value]="t">{{ t }}</option>
+          </select>
+        </label>
+        <label
+          >Account id
+          <input type="number" [(ngModel)]="ui.aiProposeForm.accountId" name="aiPropAcc"
+        /></label>
+        <label>Title <input [(ngModel)]="ui.aiProposeForm.title" name="aiTitle" /></label>
+      </div>
+      <label
+        >Summary
+        <textarea rows="3" [(ngModel)]="ui.aiProposeForm.summary" name="aiSum"></textarea>
+      </label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Propose draft</button>
+    </form>
+    <pre class="muted" style="white-space: pre-wrap" *ngIf="ui.aiSearchResult as s">{{ s | json }}</pre>
+    <pre class="muted" style="white-space: pre-wrap" *ngIf="ui.aiSummarizeResult as s">{{ s | json }}</pre>
+  </section>
+
+  <section class="panel">
+    <h2>AI proposals</h2>
+    <table class="table" *ngIf="ui.practiceAiProposals.length; else noProp">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Title</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of ui.practiceAiProposals">
+          <td>{{ p['proposalType'] }}</td>
+          <td>{{ p['title'] }}</td>
+          <td>{{ p['status'] }}</td>
+          <td class="row wrap">
+            <button
+              type="button"
+              class="btn primary"
+              *ngIf="p['status'] === 'PROPOSED'"
+              [disabled]="ui.busy"
+              (click)="ui.confirmPracticeAiProposal(p['id'])"
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              class="btn ghost"
+              *ngIf="p['status'] === 'PROPOSED'"
+              [disabled]="ui.busy"
+              (click)="ui.rejectPracticeAiProposal(p['id'])"
+            >
+              Reject
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-template #noProp><p class="muted">No proposals</p></ng-template>
+  </section>
+</div>
+
+<div class="grid-2" style="margin-top: 0.75rem">
+  <section class="panel">
+    <h2>Integrations (placeholders)</h2>
+    <p class="muted">No live secrets in frontend. configured={{ $any(ui.practiceIntegrations)?.configuredCount || 0 }}</p>
+    <table class="table" *ngIf="$any(ui.practiceIntegrations)?.integrations as rows">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Enabled</th>
+          <th>Configured</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let i of rows">
+          <td>{{ i['integrationCode'] }}</td>
+          <td>{{ i['enabled'] }}</td>
+          <td>{{ i['configured'] }} / secret {{ i['secretPresent'] }}</td>
+          <td>
+            <button type="button" class="btn" (click)="ui.togglePracticeIntegration(i)">Toggle enable</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Audit trail (portal + AI)</h2>
+    <button type="button" class="btn" (click)="ui.loadPracticeAudit()">Reload</button>
+    <table class="table" *ngIf="ui.practiceAuditEvents.length">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Action</th>
+          <th>Summary</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let a of ui.practiceAuditEvents">
+          <td>{{ a['createdAt'] }}</td>
+          <td>{{ a['entityType'] }} / {{ a['action'] }}</td>
+          <td>{{ a['summary'] }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
