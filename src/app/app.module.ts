@@ -29,6 +29,8 @@ import { WorkDeskComponent } from './features/desks/work-desk.component';
 import { DocumentsDeskComponent } from './features/desks/documents-desk.component';
 import { FinanceDeskComponent } from './features/desks/finance-desk.component';
 import { MisDeskComponent } from './features/desks/mis-desk.component';
+import { PortalDeskComponent } from './features/desks/portal-desk.component';
+import { AdvancedDeskComponent } from './features/desks/advanced-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
@@ -51,6 +53,8 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     DocumentsDeskComponent,
     FinanceDeskComponent,
     MisDeskComponent,
+    PortalDeskComponent,
+    AdvancedDeskComponent,
     CampaignsDeskComponent,
     CasesDeskComponent,
     PoliciesDeskComponent,

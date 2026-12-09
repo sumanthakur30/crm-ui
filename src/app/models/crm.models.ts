@@ -71,6 +71,7 @@ export interface CrmAccount {
   llpin?: string | null;
   tradeName?: string | null;
   partnerOwnerUserId?: string | null;
+  branchId?: number | null;
   gstin?: string | null;
   phone?: string | null;
   email?: string | null;

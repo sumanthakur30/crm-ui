@@ -193,6 +193,8 @@ export class AppComponent implements OnInit, OnDestroy {
     email: '',
     stateCode: '',
     pincode: '',
+    partnerOwnerUserId: '',
+    branchId: null as number | null,
   };
 
   readonly practiceEntityTypes = [
@@ -291,6 +293,47 @@ export class AppComponent implements OnInit, OnDestroy {
   practiceAssigneeSuggestion: Record<string, unknown> | null = null;
   misFrom = '';
   misTo = '';
+  // Phase 7 advanced
+  practiceBranches: Record<string, unknown>[] = [];
+  practicePortalUsers: Record<string, unknown>[] = [];
+  practiceAiProposals: Record<string, unknown>[] = [];
+  practiceIntegrations: Record<string, unknown> | null = null;
+  practiceAuditEvents: Record<string, unknown>[] = [];
+  portalMe: Record<string, unknown> | null = null;
+  portalInvoices: Record<string, unknown>[] = [];
+  portalPayments: Record<string, unknown>[] = [];
+  portalAssignments: Record<string, unknown>[] = [];
+  portalDocuments: Record<string, unknown>[] = [];
+  portalDocumentRequests: Record<string, unknown>[] = [];
+  clientBranchFilterId: number | null = null;
+  partnerMineOnly = false;
+  aiSearchQ = '';
+  aiSearchResult: Record<string, unknown> | null = null;
+  aiSummarizeAccountId: number | null = null;
+  aiSummarizeResult: Record<string, unknown> | null = null;
+  readonly practiceAiProposalTypes = [
+    'SEARCH_HITS',
+    'CLIENT_SUMMARY',
+    'DRAFT_NOTE',
+    'DRAFT_TASK',
+    'DRAFT_EMAIL',
+    'FILING_SUGGESTION',
+    'PAYMENT_SUGGESTION',
+    'OTHER',
+  ];
+  branchForm = { code: '', name: '', city: '', stateCode: '' };
+  portalLinkForm = {
+    accountId: null as number | null,
+    userId: '',
+    displayName: '',
+  };
+  portalUploadForm = { title: '', fileName: 'upload.txt', textContent: '' };
+  aiProposeForm = {
+    proposalType: 'DRAFT_NOTE',
+    accountId: null as number | null,
+    title: '',
+    summary: '',
+  };
   readonly practiceEmployeeRoles = [
     'PARTNER',
     'MANAGER',
@@ -918,6 +961,9 @@ export class AppComponent implements OnInit, OnDestroy {
     } else if (m === 'insights') {
       this.loadInsights();
     } else if (m === 'accounts') {
+      if (this.isPracticeFirm()) {
+        this.loadPracticeBranches();
+      }
       this.loadAccounts();
     } else if (m === 'catalogue') {
       if (!this.isPracticeFirm()) {
@@ -987,6 +1033,27 @@ export class AppComponent implements OnInit, OnDestroy {
         return;
       }
       this.loadPracticeMisDesk();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'portal') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Client portal is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      this.loadPracticePortalDesk();
+    } else if (m === 'advanced') {
+      if (!this.isPracticeFirm()) {
+        this.error = 'Advanced desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
+        void this.router.navigate(['/home']);
+        return;
+      }
+      if (this.isClientPortalUser()) {
+        void this.router.navigate(['/portal']);
+        return;
+      }
+      this.loadPracticeAdvancedDesk();
       if (!this.accounts.length) {
         this.loadAccounts();
       }
@@ -1082,6 +1149,9 @@ export class AppComponent implements OnInit, OnDestroy {
         this.error = '';
         this.bootstrapSession();
         this.refreshStatus();
+        if (this.isClientPortalUser()) {
+          void this.router.navigate(['/portal']);
+        }
       },
       error: (err) => {
         this.busy = false;
@@ -1164,7 +1234,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadEntitlements();
     this.loadMembers();
     this.loadCurrentWorkspace();
-    this.applyModule(this.module, false);
+    if (this.isClientPortalUser() && this.module !== 'portal') {
+      void this.router.navigate(['/portal']);
+      this.applyModule('portal', false);
+    } else {
+      this.applyModule(this.module, false);
+    }
     this.touchUi();
   }
 
@@ -1413,19 +1488,25 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadAccounts(): void {
-    this.api.listAccounts().subscribe({
-      next: (list) => {
-        this.accounts = list || [];
-        if (this.selectedAccount) {
-          const fresh = this.accounts.find((a) => a.id === this.selectedAccount!.id);
-          this.selectedAccount = fresh || null;
+    this.api
+      .listAccounts({
+        branchId: this.clientBranchFilterId ?? undefined,
+        mineOnly: this.partnerMineOnly || undefined,
+      })
+      .subscribe({
+        next: (list) => {
+          this.accounts = list || [];
           if (this.selectedAccount) {
-            this.loadContactsForAccount(this.selectedAccount.id);
+            const fresh = this.accounts.find((a) => a.id === this.selectedAccount!.id);
+            this.selectedAccount = fresh || null;
+            if (this.selectedAccount) {
+              this.loadContactsForAccount(this.selectedAccount.id);
+            }
           }
-        }
-      },
-      error: (err) => this.setError(err, 'Failed to load accounts'),
-    });
+          this.uiChange.notify();
+        },
+        error: (err) => this.setError(err, 'Failed to load accounts'),
+      });
   }
 
   selectAccount(account: CrmAccount): void {
@@ -1505,6 +1586,12 @@ export class AppComponent implements OnInit, OnDestroy {
   isPracticeFirm(): boolean {
     const code = (this.workspace?.templateCode || this.templateCode || '').toUpperCase();
     return code === 'CA_CS_PRACTICE' || code === 'PROFESSIONAL';
+  }
+
+  /** CLIENT / PORTAL role — separate portal routes; staff desks hidden. */
+  isClientPortalUser(): boolean {
+    const role = (this.auth.getRole() || '').toUpperCase();
+    return role === 'CLIENT' || role === 'PORTAL';
   }
 
   ensureComplianceCalendarMonth(): void {
@@ -2423,8 +2510,351 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadPracticePartnerBriefing();
   }
 
+  loadPracticePortalDesk(): void {
+    this.api.portalMe().subscribe({
+      next: (me) => {
+        this.portalMe = me || null;
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.portalMe = null;
+        this.setError(err, 'Portal profile requires an active portal-user link for X-User-Id');
+      },
+    });
+    this.api.portalInvoices().subscribe({
+      next: (rows) => {
+        this.portalInvoices = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.portalInvoices = []),
+    });
+    this.api.portalPayments().subscribe({
+      next: (rows) => {
+        this.portalPayments = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.portalPayments = []),
+    });
+    this.api.portalAssignments().subscribe({
+      next: (rows) => {
+        this.portalAssignments = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.portalAssignments = []),
+    });
+    this.api.portalDocuments().subscribe({
+      next: (rows) => {
+        this.portalDocuments = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.portalDocuments = []),
+    });
+    this.api.portalDocumentRequests().subscribe({
+      next: (rows) => {
+        this.portalDocumentRequests = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.portalDocumentRequests = []),
+    });
+  }
+
+  portalUploadDocument(): void {
+    if (!this.portalUploadForm.title.trim()) {
+      this.error = 'Title required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .portalUploadDocument({
+        title: this.portalUploadForm.title.trim(),
+        fileName: this.portalUploadForm.fileName || 'upload.txt',
+        textContent: this.portalUploadForm.textContent || '',
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Document uploaded to vault';
+          this.portalUploadForm = { title: '', fileName: 'upload.txt', textContent: '' };
+          this.loadPracticePortalDesk();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Portal upload failed');
+        },
+      });
+  }
+
+  loadPracticeAdvancedDesk(): void {
+    this.loadPracticeBranches();
+    this.loadPracticePortalUsers();
+    this.loadPracticeAiProposals();
+    this.loadPracticeIntegrations();
+    this.loadPracticeAudit();
+  }
+
+  loadPracticeBranches(): void {
+    this.api.listPracticeBranches().subscribe({
+      next: (rows) => {
+        this.practiceBranches = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.practiceBranches = []),
+    });
+  }
+
+  createPracticeBranch(): void {
+    if (!this.branchForm.code.trim() || !this.branchForm.name.trim()) {
+      this.error = 'Branch code and name required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createPracticeBranch({
+        code: this.branchForm.code.trim(),
+        name: this.branchForm.name.trim(),
+        city: this.branchForm.city || null,
+        stateCode: this.branchForm.stateCode || null,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Branch saved';
+          this.branchForm = { code: '', name: '', city: '', stateCode: '' };
+          this.loadPracticeBranches();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Create branch failed');
+        },
+      });
+  }
+
+  deletePracticeBranch(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.api.deletePracticeBranch(n).subscribe({
+      next: () => {
+        this.message = 'Branch deleted';
+        this.loadPracticeBranches();
+      },
+      error: (err) => this.setError(err, 'Delete branch failed'),
+    });
+  }
+
+  loadPracticePortalUsers(): void {
+    this.api.listPracticePortalUsers().subscribe({
+      next: (rows) => {
+        this.practicePortalUsers = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.practicePortalUsers = []),
+    });
+  }
+
+  linkPracticePortalUser(): void {
+    if (!this.portalLinkForm.accountId || !this.portalLinkForm.userId.trim()) {
+      this.error = 'accountId and userId required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .linkPracticePortalUser({
+        accountId: this.portalLinkForm.accountId,
+        userId: this.portalLinkForm.userId.trim(),
+        displayName: this.portalLinkForm.displayName || null,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Portal user linked';
+          this.portalLinkForm = { accountId: null, userId: '', displayName: '' };
+          this.loadPracticePortalUsers();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Link portal user failed');
+        },
+      });
+  }
+
+  unlinkPracticePortalUser(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.api.unlinkPracticePortalUser(n).subscribe({
+      next: () => {
+        this.message = 'Portal user unlinked';
+        this.loadPracticePortalUsers();
+      },
+      error: (err) => this.setError(err, 'Unlink failed'),
+    });
+  }
+
+  loadPracticeAiProposals(): void {
+    this.api.listPracticeAiProposals().subscribe({
+      next: (rows) => {
+        this.practiceAiProposals = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.practiceAiProposals = []),
+    });
+  }
+
+  runPracticeAiSearch(): void {
+    if (!this.aiSearchQ.trim()) {
+      this.error = 'Search query required';
+      return;
+    }
+    this.busy = true;
+    this.api.practiceAiSearch(this.aiSearchQ.trim()).subscribe({
+      next: (res) => {
+        this.busy = false;
+        this.aiSearchResult = res || null;
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'AI search failed');
+      },
+    });
+  }
+
+  runPracticeAiSummarize(): void {
+    if (!this.aiSummarizeAccountId) {
+      this.error = 'Account id required';
+      return;
+    }
+    this.busy = true;
+    this.api.practiceAiSummarize(this.aiSummarizeAccountId).subscribe({
+      next: (res) => {
+        this.busy = false;
+        this.aiSummarizeResult = res || null;
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'AI summarize failed');
+      },
+    });
+  }
+
+  proposePracticeAi(): void {
+    this.busy = true;
+    this.api
+      .practiceAiPropose({
+        proposalType: this.aiProposeForm.proposalType,
+        accountId: this.aiProposeForm.accountId,
+        title: this.aiProposeForm.title || undefined,
+        summary: this.aiProposeForm.summary || undefined,
+        draftPayload: {
+          body: this.aiProposeForm.summary || this.aiProposeForm.title || 'AI draft note',
+          subject: this.aiProposeForm.title || 'AI draft',
+        },
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'AI proposal created (draft only — confirm to apply safe types)';
+          this.aiProposeForm = {
+            proposalType: 'DRAFT_NOTE',
+            accountId: null,
+            title: '',
+            summary: '',
+          };
+          this.loadPracticeAiProposals();
+          this.loadPracticeAudit();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'AI propose failed');
+        },
+      });
+  }
+
+  confirmPracticeAiProposal(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.busy = true;
+    this.api.confirmPracticeAiProposal(n).subscribe({
+      next: (res) => {
+        this.busy = false;
+        this.message = res?.['applied']
+          ? 'Confirmed and applied (safe draft only)'
+          : 'Confirmed (marker/ack — no filing or payment mutation)';
+        this.loadPracticeAiProposals();
+        this.loadPracticeAudit();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'AI confirm failed');
+      },
+    });
+  }
+
+  rejectPracticeAiProposal(id: unknown): void {
+    const n = Number(id);
+    if (!n) {
+      return;
+    }
+    this.api.rejectPracticeAiProposal(n, { reason: 'Rejected from Advanced desk' }).subscribe({
+      next: () => {
+        this.message = 'AI proposal rejected';
+        this.loadPracticeAiProposals();
+        this.loadPracticeAudit();
+      },
+      error: (err) => this.setError(err, 'AI reject failed'),
+    });
+  }
+
+  loadPracticeIntegrations(): void {
+    this.api.practiceIntegrations().subscribe({
+      next: (res) => {
+        this.practiceIntegrations = res || null;
+        this.uiChange.notify();
+      },
+      error: () => (this.practiceIntegrations = null),
+    });
+  }
+
+  togglePracticeIntegration(row: Record<string, unknown>): void {
+    const code = String(row['integrationCode'] || '');
+    if (!code) {
+      return;
+    }
+    this.api
+      .upsertPracticeIntegration({
+        integrationCode: code,
+        enabled: !row['enabled'],
+        configured: !!row['configured'],
+        secretRef: row['secretPresent'] ? 'server-ref-masked' : '',
+      })
+      .subscribe({
+        next: () => {
+          this.message = `${code} updated (stub — no live calls)`;
+          this.loadPracticeIntegrations();
+          this.loadPracticeAudit();
+        },
+        error: (err) => this.setError(err, 'Integration update failed'),
+      });
+  }
+
+  loadPracticeAudit(): void {
+    this.api.listPracticeAudit({ limit: 50 }).subscribe({
+      next: (rows) => {
+        this.practiceAuditEvents = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => (this.practiceAuditEvents = []),
+    });
+  }
+
   loadPracticeEmployees(): void {
-    this.api.listPracticeEmployees().subscribe({
+    this.api.listPracticeEmployees(undefined, this.clientBranchFilterId ?? undefined).subscribe({
       next: (rows) => {
         this.practiceEmployees = rows || [];
         this.uiChange.notify();
@@ -3593,6 +4023,8 @@ export class AppComponent implements OnInit, OnDestroy {
         email: this.accountForm.email || null,
         stateCode: this.accountForm.stateCode || null,
         pincode: this.accountForm.pincode || null,
+        partnerOwnerUserId: this.accountForm.partnerOwnerUserId || null,
+        branchId: this.accountForm.branchId,
       })
       .subscribe({
         next: (account) => {
@@ -3613,6 +4045,8 @@ export class AppComponent implements OnInit, OnDestroy {
             email: '',
             stateCode: '',
             pincode: '',
+            partnerOwnerUserId: '',
+            branchId: null,
           };
           this.loadAccounts();
           this.selectAccount(account);
