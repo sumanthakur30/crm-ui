@@ -1,36 +1,76 @@
-<header class="top">
-  <div class="brand">
-    <span class="mark">SF</span>
-    <div>
-      <h1>SugamFlow CRM</h1>
-      <p class="tag" *ngIf="ui.isPracticeFirm(); else genericTag">CA / CS Practice desk</p>
-      <ng-template #genericTag>
-        <p class="tag">Customer relationship workspace</p>
-      </ng-template>
+<header class="app-header">
+  <div class="hdr-left">
+    <button type="button" class="hdr-menu-btn" (click)="ui.toggleHeaderMenu()" aria-label="Toggle navigation" title="Menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+    <div class="hdr-title-block">
+      <h2>{{ ui.pageTitle }}</h2>
+      <p class="crumb" *ngIf="ui.pageCrumb">{{ ui.pageCrumb }}</p>
     </div>
   </div>
-  <div class="tenant-bar">
+
+  <label class="hdr-search disabled" title="Global search is not available yet">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+    <input type="search" disabled placeholder="Search coming soon" aria-label="Search (unavailable)" />
+  </label>
+
+  <div class="hdr-right">
     <ng-container *ngIf="ui.hasAuthToken; else guestActions">
-      <span class="session-chip" *ngIf="ui.workspace as ws">
-        {{ ws.name }} · {{ ws.templateCode || '—' }}
+      <span class="session-chip" *ngIf="ui.workspace as ws" [title]="ws.name + ' · ' + (ws.templateCode || '')">
+        {{ ws.name }}
       </span>
-      <button type="button" class="btn ghost" (click)="ui.logout()">Logout</button>
-      <button
-        type="button"
-        class="btn ghost"
-        title="Developer tools"
-        (click)="ui.toggleDeveloperTools()"
-      >
-        {{ ui.showDeveloperTools ? 'Hide tools' : 'Admin' }}
-      </button>
+
+      <div class="hdr-notif" *ngIf="ui.isPracticeFirm()">
+        <button
+          type="button"
+          class="hdr-icon-btn"
+          (click)="toggleNotif()"
+          aria-label="Notifications"
+          title="Notifications"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          <span class="hdr-notif-badge" *ngIf="ui.unreadNotificationCount() > 0">{{ ui.unreadNotificationCount() }}</span>
+        </button>
+        <div class="hdr-notif-panel" *ngIf="notifOpen">
+          <h3>Notifications</h3>
+          <div class="hdr-notif-item" *ngFor="let n of ui.practiceNotifications.slice(0, 8)">
+            <strong>{{ n['title'] || n['type'] || 'Update' }}</strong>
+            <span>{{ n['body'] || n['message'] || '—' }}</span>
+            <div class="row wrap" style="margin-top: 0.35rem" *ngIf="n['id']">
+              <button type="button" class="btn ghost" (click)="ui.markPracticeNotificationRead(n['id'])">Mark read</button>
+              <button type="button" class="btn ghost" (click)="ui.dismissPracticeNotification(n['id'])">Dismiss</button>
+            </div>
+          </div>
+          <p class="dash-empty" *ngIf="!ui.practiceNotifications.length">No notifications yet.</p>
+        </div>
+      </div>
+
+      <div class="hdr-profile">
+        <button type="button" class="hdr-profile-btn" (click)="toggleProfile()" [attr.aria-expanded]="profileOpen">
+          <span class="hdr-avatar">{{ ui.sessionInitials() }}</span>
+          <span>{{ ui.sessionDisplayName() }}</span>
+        </button>
+        <div class="hdr-profile-menu" *ngIf="profileOpen">
+          <button type="button" (click)="goAdvanced(); profileOpen = false" *ngIf="ui.isPracticeFirm()">Firm settings</button>
+          <button type="button" (click)="ui.logout(); profileOpen = false">Logout</button>
+        </div>
+      </div>
     </ng-container>
     <ng-template #guestActions>
-      <button type="button" class="btn primary" (click)="ui.showLogin = !ui.showLogin">Sign in</button>
+      <button type="button" class="btn primary" (click)="ui.showLogin = true; ui.login()">Sign in</button>
     </ng-template>
   </div>
 </header>
 
-<section class="panel compact login-panel" *ngIf="ui.showLogin || !ui.hasAuthToken" style="margin: 0 1.25rem 0.75rem">
+<section class="panel compact login-panel shell-banner" *ngIf="ui.showLogin || !ui.hasAuthToken">
   <h2>Sign in</h2>
   <div class="row wrap">
     <input [(ngModel)]="ui.loginShopId" name="loginShop" placeholder="Shop / firm id" />
@@ -44,33 +84,69 @@
   </p>
 </section>
 
-<section class="panel compact developer-panel" *ngIf="ui.showDeveloperTools" style="margin: 0 1.25rem 0.75rem">
+<p
+  class="flash err shell-banner"
+  *ngIf="
+    ui.entitlements?.checksEnabled &&
+    (!ui.can('quotes') ||
+      !ui.can('campaigns') ||
+      !ui.can('ai') ||
+      !ui.can('cases') ||
+      !ui.can('ops') ||
+      !ui.can('insights') ||
+      !ui.can('policies'))
+  "
+>
+  Some modules are locked by subscription — upgrade in Super Admin → Platform Subscription.
+</p>
+
+<section class="panel compact developer-panel shell-banner" *ngIf="ui.showDeveloperTools && ui.hasAuthToken">
   <div class="row between wrap">
-    <h2>Admin / Developer</h2>
-    <span class="muted">Hidden from normal desk use</span>
+    <h2>Developer / Admin</h2>
+    <span class="muted">Hidden from normal desk use · do not share tokens</span>
   </div>
   <div class="row wrap">
-    <label for="tenant">Tenant</label>
-    <input id="tenant" [(ngModel)]="ui.tenantDraft" name="tenant" placeholder="PRACTICE-DEMO-01" />
-    <label for="shop">Shop</label>
-    <input
-      id="shop"
-      [(ngModel)]="ui.shopDraft"
-      name="shop"
-      placeholder="PRACTICE-DEMO-01"
-      title="X-Shop-Id"
-    />
+    <label for="tenant">Tenant
+      <input id="tenant" [(ngModel)]="ui.tenantDraft" name="tenant" placeholder="PRACTICE-DEMO-01" />
+    </label>
+    <label for="shop">Shop
+      <input
+        id="shop"
+        [(ngModel)]="ui.shopDraft"
+        name="shop"
+        placeholder="PRACTICE-DEMO-01"
+        title="X-Shop-Id"
+      />
+    </label>
     <button type="button" class="btn" (click)="ui.saveTenant()">Set</button>
     <button type="button" class="btn ghost" (click)="ui.refreshStatus()">Ping</button>
+  </div>
+  <div class="row wrap" style="margin-top: 0.5rem" *ngIf="!ui.isClientPortalUser()">
+    <input [(ngModel)]="ui.workspaceName" name="wsName" placeholder="Workspace name" />
+    <select [(ngModel)]="ui.templateCode" name="template">
+      <option *ngFor="let t of ui.templates" [ngValue]="t">{{ t }}</option>
+    </select>
+    <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.bootstrapWorkspace()">Bootstrap</button>
+    <button type="button" class="btn ghost" (click)="ui.bootstrapSession()">Refresh</button>
   </div>
   <div class="row wrap" style="margin-top: 0.5rem">
     <input [(ngModel)]="ui.authUserDraft" name="authUser" placeholder="user id" style="max-width: 7rem" />
     <input
+      type="password"
       [(ngModel)]="ui.authTokenDraft"
       name="authTok"
       placeholder="Bearer token (optional)"
       style="min-width: 12rem"
+      autocomplete="off"
     />
     <button type="button" class="btn" (click)="ui.saveAuth()">Save token</button>
+    <button type="button" class="btn ghost" (click)="ui.toggleDeveloperTools()">Hide</button>
   </div>
+  <p class="hint" *ngIf="ui.developerStatusLine" style="margin-top: 0.65rem">
+    {{ ui.developerStatusLine }}
+  </p>
+  <p class="hint" *ngIf="ui.workspace as ws" style="margin-top: 0.35rem; margin-bottom: 0">
+    {{ ws.name }} · template {{ ws.templateCode || '—' }} · {{ ui.totalLeads }} leads · {{ ui.totalOpps }} deals
+    <span *ngIf="ui.entitlements as ent"> · plan checks {{ ent.checksEnabled ? 'on' : 'off' }}</span>
+  </p>
 </section>

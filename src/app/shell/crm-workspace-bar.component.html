@@ -1,271 +1,214 @@
-<section class="panel compact">
-  <div class="row between wrap" *ngIf="ui.showDeveloperTools && !ui.isClientPortalUser()">
-    <div class="row wrap">
-      <input [(ngModel)]="ui.workspaceName" name="wsName" placeholder="Workspace name" />
-      <select [(ngModel)]="ui.templateCode" name="template">
-        <option *ngFor="let t of ui.templates" [ngValue]="t">{{ t }}</option>
-      </select>
-      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.bootstrapWorkspace()">Bootstrap</button>
-      <button type="button" class="btn ghost" (click)="ui.bootstrapSession()">Refresh</button>
+<aside class="app-sidebar" aria-label="Primary navigation">
+  <div class="sb-brand">
+    <span class="sb-mark">SF</span>
+    <div class="sb-brand-text">
+      <h1>SugamFlow</h1>
+      <p *ngIf="ui.isPracticeFirm(); else genericBrand">CA / CS Practice</p>
+      <ng-template #genericBrand>
+        <p>CRM Workspace</p>
+      </ng-template>
     </div>
   </div>
 
-  <nav class="module-tabs nav-portal" *ngIf="ui.isClientPortalUser(); else staffNav">
-    <a routerLink="/portal" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'portal'">
-      My portal
+  <nav class="sb-nav" *ngIf="ui.isClientPortalUser(); else staffSidebar">
+    <a routerLink="/portal" routerLinkActive="active" class="sb-link" [class.active]="ui.module === 'portal'" (click)="onNavClick()">
+      <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+        <path d="M3 11.5 12 4l9 7.5" />
+        <path d="M5 10.5V20h14v-9.5" />
+      </svg>
+      <span class="sb-link-label">My portal</span>
     </a>
   </nav>
 
-  <ng-template #staffNav>
-    <div class="staff-nav">
-      <div class="primary-tabs" role="tablist" aria-label="Primary modules">
+  <ng-template #staffSidebar>
+    <nav class="sb-nav" aria-label="Modules">
+      <a routerLink="/home" routerLinkActive="active" class="sb-link" [class.active]="ui.module === 'home'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="9" rx="1" />
+          <rect x="14" y="3" width="7" height="5" rx="1" />
+          <rect x="14" y="12" width="7" height="9" rx="1" />
+          <rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+        <span class="sb-link-label">Dashboard</span>
+      </a>
+
+      <a routerLink="/accounts" routerLinkActive="active" class="sb-link" [class.active]="ui.module === 'accounts'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        <span class="sb-link-label">{{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}</span>
+      </a>
+
+      <ng-container *ngIf="ui.isPracticeFirm()">
         <button
           type="button"
-          role="tab"
-          class="primary-tab"
-          [class.active]="isPrimaryTab('workspace')"
-          [attr.aria-selected]="isPrimaryTab('workspace')"
-          (click)="selectPrimaryTab('workspace')"
+          class="sb-toggle"
+          [class.open]="isGroupOpen('work')"
+          [class.active]="isGroupActive(['work', 'catalogue', 'proposals', 'documents', 'portal'])"
+          (click)="toggleGroup('work')"
         >
-          Workspace
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+          <span class="sb-link-label">Work Management</span>
+          <svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
         </button>
-        <button
-          type="button"
-          role="tab"
-          class="primary-tab"
-          [class.active]="isPrimaryTab('practice')"
-          [attr.aria-selected]="isPrimaryTab('practice')"
-          (click)="selectPrimaryTab('practice')"
-        >
-          Practice
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="primary-tab"
-          [class.active]="isPrimaryTab('growth')"
-          [attr.aria-selected]="isPrimaryTab('growth')"
-          (click)="selectPrimaryTab('growth')"
-        >
-          Growth
-        </button>
+        <div class="sb-children" *ngIf="isGroupOpen('work')">
+          <a routerLink="/work" class="sb-link" [class.active]="ui.module === 'work'" (click)="onNavClick()">Work</a>
+          <a routerLink="/catalogue" class="sb-link" [class.active]="ui.module === 'catalogue'" (click)="onNavClick()">Catalogue</a>
+          <a routerLink="/proposals" class="sb-link" [class.active]="ui.module === 'proposals'" (click)="onNavClick()">Proposals</a>
+          <a routerLink="/documents" class="sb-link" [class.active]="ui.module === 'documents'" (click)="onNavClick()">Documents</a>
+          <a routerLink="/portal" class="sb-link" [class.active]="ui.module === 'portal'" (click)="onNavClick()">Portal</a>
+        </div>
+
+        <a routerLink="/compliance" class="sb-link" [class.active]="ui.module === 'compliance'" (click)="onNavClick()">
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          <span class="sb-link-label">Compliance</span>
+        </a>
+
+        <a routerLink="/finance" class="sb-link" [class.active]="ui.module === 'finance'" (click)="onNavClick()">
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8" />
+          </svg>
+          <span class="sb-link-label">Billing &amp; Invoices</span>
+        </a>
+
+        <a routerLink="/mis" class="sb-link" [class.active]="ui.module === 'mis'" (click)="onNavClick()">
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M12 1v22" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+          <span class="sb-link-label">Finance</span>
+        </a>
+      </ng-container>
+
+      <a
+        *ngIf="ui.can('insights')"
+        routerLink="/insights"
+        class="sb-link"
+        [class.active]="ui.module === 'insights'"
+        (click)="onNavClick()"
+      >
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M3 3v18h18" />
+          <path d="M7 14l4-4 4 3 5-6" />
+        </svg>
+        <span class="sb-link-label">Reports &amp; Analytics</span>
+      </a>
+
+      <div class="sb-sep"></div>
+      <div class="sb-group-label">Workspace</div>
+
+      <a routerLink="/leads" class="sb-link" [class.active]="ui.module === 'leads'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="8.5" cy="7" r="4" />
+          <path d="M20 8v6M23 11h-6" />
+        </svg>
+        <span class="sb-link-label">Leads</span>
+      </a>
+      <a routerLink="/deals" class="sb-link" [class.active]="ui.module === 'deals'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M12 3v18" />
+          <path d="M3 12h18" />
+          <path d="M7 7h10v10H7z" />
+        </svg>
+        <span class="sb-link-label">Deals</span>
+      </a>
+      <a *ngIf="ui.can('quotes')" routerLink="/quotes" class="sb-link" [class.active]="ui.module === 'quotes'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+        </svg>
+        <span class="sb-link-label">Quotes</span>
+      </a>
+      <a *ngIf="ui.can('cases')" routerLink="/cases" class="sb-link" [class.active]="ui.module === 'cases'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
+          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+        </svg>
+        <span class="sb-link-label">Cases</span>
+      </a>
+
+      <div class="sb-sep"></div>
+
+      <button
+        type="button"
+        class="sb-toggle"
+        [class.open]="isGroupOpen('growth')"
+        [class.active]="isGroupActive(['campaigns', 'policies', 'renewals', 'commission', 'enterprise'])"
+        (click)="toggleGroup('growth')"
+        *ngIf="ui.can('campaigns') || ui.can('policies') || ui.can('renewals') || ui.can('commission') || ui.can('ai')"
+      >
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+        </svg>
+        <span class="sb-link-label">Growth &amp; Marketing</span>
+        <svg class="sb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+      <div class="sb-children" *ngIf="isGroupOpen('growth')">
+        <a *ngIf="ui.can('campaigns')" routerLink="/campaigns" class="sb-link" [class.active]="ui.module === 'campaigns'" (click)="onNavClick()">Campaigns</a>
+        <a *ngIf="ui.can('policies')" routerLink="/policies" class="sb-link" [class.active]="ui.module === 'policies'" (click)="onNavClick()">Policies</a>
+        <a *ngIf="ui.can('renewals')" routerLink="/renewals" class="sb-link" [class.active]="ui.module === 'renewals'" (click)="onNavClick()">Renewals</a>
+        <a *ngIf="ui.can('commission')" routerLink="/commission" class="sb-link" [class.active]="ui.module === 'commission'" (click)="onNavClick()">Commission</a>
+        <a *ngIf="ui.can('ai')" routerLink="/enterprise" class="sb-link" [class.active]="ui.module === 'enterprise'" (click)="onNavClick()">AI / Enterprise</a>
       </div>
 
-      <nav class="module-tabs staff-nav-modules" aria-label="Module links">
-        <div class="nav-group nav-group-primary" *ngIf="isPrimaryTab('workspace')" role="tabpanel">
-          <a routerLink="/home" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'home'">
-            Dashboard
-          </a>
-          <a routerLink="/leads" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'leads'">
-            Leads
-          </a>
-          <a routerLink="/deals" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'deals'">
-            Deals
-          </a>
-          <a
-            *ngIf="ui.can('quotes')"
-            routerLink="/quotes"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'quotes'"
-          >
-            Quotes
-          </a>
-          <a
-            *ngIf="ui.can('insights')"
-            routerLink="/insights"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'insights'"
-          >
-            Insights
-          </a>
-        </div>
+      <a *ngIf="ui.can('ops')" routerLink="/ops" class="sb-link" [class.active]="ui.module === 'ops'" (click)="onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 5 15.4a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.36.58.36 1.3 0 1.88.2.1.42.16.65.16H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span class="sb-link-label">Ops</span>
+      </a>
 
-        <div class="nav-group nav-group-primary" *ngIf="isPrimaryTab('practice')" role="tabpanel">
-          <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">
-            {{ ui.isPracticeFirm() ? 'Clients' : 'Accounts' }}
-          </a>
-          <a
-            *ngIf="ui.can('cases')"
-            routerLink="/cases"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'cases'"
-          >
-            Cases
-          </a>
-          <ng-container *ngIf="ui.isPracticeFirm()">
-            <a
-              routerLink="/catalogue"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'catalogue'"
-            >
-              Catalogue
-            </a>
-            <a
-              routerLink="/proposals"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'proposals'"
-            >
-              Proposals
-            </a>
-            <a routerLink="/work" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'work'">
-              Work
-            </a>
-            <a
-              routerLink="/compliance"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'compliance'"
-            >
-              Compliance
-            </a>
-            <a
-              routerLink="/documents"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'documents'"
-            >
-              Docs
-            </a>
-            <a routerLink="/portal" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'portal'">
-              Portal
-            </a>
-          </ng-container>
-        </div>
+      <div class="sb-sep"></div>
+      <div class="sb-group-label">Settings</div>
 
-        <div class="nav-group nav-group-primary" *ngIf="isPrimaryTab('growth')" role="tabpanel">
-          <a
-            *ngIf="ui.can('campaigns')"
-            routerLink="/campaigns"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'campaigns'"
-          >
-            Campaigns
-          </a>
-          <a
-            *ngIf="ui.can('policies')"
-            routerLink="/policies"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'policies'"
-          >
-            Policies
-          </a>
-          <a
-            *ngIf="ui.can('renewals')"
-            routerLink="/renewals"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'renewals'"
-          >
-            Renewals
-          </a>
-          <a
-            *ngIf="ui.can('commission')"
-            routerLink="/commission"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'commission'"
-          >
-            Commission
-          </a>
-          <a
-            *ngIf="ui.can('ai')"
-            routerLink="/enterprise"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'enterprise'"
-          >
-            AI / Enterprise
-          </a>
-          <span
-            class="muted nav-empty"
-            *ngIf="
-              !ui.can('campaigns') &&
-              !ui.can('policies') &&
-              !ui.can('renewals') &&
-              !ui.can('commission') &&
-              !ui.can('ai')
-            "
-          >
-            No growth modules on this plan
-          </span>
-        </div>
+      <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/advanced"
+        class="sb-link"
+        [class.active]="ui.module === 'advanced'"
+        (click)="onNavClick()"
+      >
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+        </svg>
+        <span class="sb-link-label">Firm settings</span>
+      </a>
 
-        <div class="nav-secondary" *ngIf="ui.isPracticeFirm() || ui.can('ops')">
-          <div class="nav-group nav-group-secondary">
-            <span class="nav-label">Finance</span>
-            <a
-              *ngIf="ui.isPracticeFirm()"
-              routerLink="/finance"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'finance'"
-            >
-              Invoices
-            </a>
-            <a
-              *ngIf="ui.isPracticeFirm()"
-              routerLink="/mis"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'mis'"
-            >
-              MIS
-            </a>
-            <a
-              *ngIf="ui.can('ops')"
-              routerLink="/ops"
-              routerLinkActive="primary"
-              class="btn"
-              [class.primary]="ui.module === 'ops'"
-            >
-              Ops
-            </a>
-          </div>
-        </div>
-
-        <div class="nav-group nav-group-secondary">
-          <span class="nav-label">Admin</span>
-          <a
-            *ngIf="ui.isPracticeFirm()"
-            routerLink="/advanced"
-            routerLinkActive="primary"
-            class="btn"
-            [class.primary]="ui.module === 'advanced'"
-          >
-            Firm settings
-          </a>
-          <button type="button" class="btn ghost" (click)="ui.toggleDeveloperTools()">
-            {{ ui.showDeveloperTools ? 'Dev on' : 'Developer' }}
-          </button>
-        </div>
-      </nav>
-    </div>
+      <button type="button" class="sb-link" [class.active]="ui.showDeveloperTools" (click)="ui.toggleDeveloperTools(); onNavClick()">
+        <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+        <span class="sb-link-label">{{ ui.showDeveloperTools ? 'Developer (on)' : 'Developer' }}</span>
+      </button>
+    </nav>
   </ng-template>
 
-  <p class="hint" *ngIf="ui.workspace as ws">
-    {{ ws.name }} · template {{ ws.templateCode || '—' }} · {{ ui.totalLeads }} leads · {{ ui.totalOpps }} deals
-    <span *ngIf="ui.entitlements as ent"> · plan checks {{ ent.checksEnabled ? 'on' : 'off' }} </span>
-  </p>
-  <p
-    class="flash err"
-    *ngIf="
-      ui.entitlements?.checksEnabled &&
-      (!ui.can('quotes') ||
-        !ui.can('campaigns') ||
-        !ui.can('ai') ||
-        !ui.can('cases') ||
-        !ui.can('ops') ||
-        !ui.can('insights') ||
-        !ui.can('policies'))
-    "
-  >
-    Some modules are locked by subscription — upgrade in Super Admin → Platform Subscription.
-  </p>
-</section>
+  <div class="sb-footer">
+    <button type="button" class="sb-collapse-btn" (click)="ui.toggleSidebarCollapsed()" [attr.title]="ui.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+      <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" *ngIf="!ui.sidebarCollapsed">
+        <path d="M15 18l-6-6 6-6" />
+      </svg>
+      <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" *ngIf="ui.sidebarCollapsed">
+        <path d="M9 18l6-6-6-6" />
+      </svg>
+      <span class="sb-link-label">{{ ui.sidebarCollapsed ? 'Expand' : 'Collapse' }}</span>
+    </button>
+  </div>
+</aside>

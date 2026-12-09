@@ -97,6 +97,12 @@ export class AppComponent implements OnInit, OnDestroy {
   showLogin = false;
   /** Admin/developer chrome (tenant/shop/bootstrap/bearer). Off by default for normal users. */
   showDeveloperTools = false;
+  /** Premium shell: collapsed desktop sidebar. */
+  sidebarCollapsed = false;
+  /** Premium shell: mobile drawer open. */
+  sidebarMobileOpen = false;
+  /** Last Ping / status diagnostic — only shown in Developer panel, never as customer flash. */
+  developerStatusLine = '';
   firmProfileForm: {
     name: string;
     legalName: string;
@@ -1019,6 +1025,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.loadPracticeComplianceCalendar();
         this.invoiceFilterStatus = '';
         this.loadPracticeInvoices();
+        this.loadPracticeNotifications();
       }
     } else if (m === 'deals') {
       this.loadOpportunities();
@@ -1211,7 +1218,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.tenant.setShopId(shop);
         this.loginPassword = '';
         this.showLogin = false;
-        this.message = `Logged in as ${res.username} (${res.role})`;
+        this.message = `Logged in as ${res.username}`;
         this.error = '';
         this.bootstrapSession();
         this.refreshStatus();
@@ -1220,6 +1227,12 @@ export class AppComponent implements OnInit, OnDestroy {
         } else {
           void this.router.navigate(['/home']);
         }
+        window.setTimeout(() => {
+          if (this.message.startsWith('Logged in as ')) {
+            this.message = '';
+            this.uiChange.notify();
+          }
+        }, 2500);
       },
       error: (err) => {
         this.busy = false;
@@ -1241,9 +1254,113 @@ export class AppComponent implements OnInit, OnDestroy {
   private restoreDeveloperToolsPref(): void {
     try {
       this.showDeveloperTools = localStorage.getItem('sf.crm.showDeveloperTools') === '1';
+      this.sidebarCollapsed = localStorage.getItem('sf.crm.sidebarCollapsed') === '1';
     } catch {
       this.showDeveloperTools = false;
+      this.sidebarCollapsed = false;
     }
+  }
+
+  toggleSidebarCollapsed(): void {
+    this.sidebarCollapsed = !this.sidebarCollapsed;
+    try {
+      localStorage.setItem('sf.crm.sidebarCollapsed', this.sidebarCollapsed ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+    this.uiChange.notify();
+  }
+
+  toggleMobileSidebar(): void {
+    this.sidebarMobileOpen = !this.sidebarMobileOpen;
+    this.uiChange.notify();
+  }
+
+  toggleHeaderMenu(): void {
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      this.toggleMobileSidebar();
+      return;
+    }
+    this.toggleSidebarCollapsed();
+  }
+
+  closeMobileSidebar(): void {
+    if (!this.sidebarMobileOpen) {
+      return;
+    }
+    this.sidebarMobileOpen = false;
+    this.uiChange.notify();
+  }
+
+  get pageTitle(): string {
+    const m = this.module;
+    if (m === 'home') {
+      return this.isPracticeFirm() ? 'Dashboard' : 'My Day';
+    }
+    if (m === 'accounts') {
+      return this.isPracticeFirm() ? 'Clients' : 'Accounts';
+    }
+    const titles: Partial<Record<CrmModuleId, string>> = {
+      leads: 'Leads',
+      deals: 'Deals',
+      quotes: 'Quotes',
+      insights: 'Reports & Analytics',
+      catalogue: 'Catalogue',
+      proposals: 'Proposals',
+      work: 'Work Management',
+      compliance: 'Compliance',
+      documents: 'Documents',
+      finance: 'Billing & Invoices',
+      mis: 'Finance',
+      portal: 'Client portal',
+      advanced: 'Firm settings',
+      campaigns: 'Campaigns',
+      cases: 'Cases',
+      policies: 'Policies',
+      renewals: 'Renewals',
+      commission: 'Commission',
+      ops: 'Ops',
+      enterprise: 'AI / Enterprise',
+    };
+    return titles[m] || 'SugamFlow CRM';
+  }
+
+  get pageCrumb(): string {
+    if (!this.workspace) {
+      return this.isPracticeFirm() ? 'Practice workspace' : 'CRM workspace';
+    }
+    const kind = this.isPracticeFirm() ? 'CA / CS Practice' : this.workspace.templateCode || 'Workspace';
+    return `${this.workspace.name} · ${kind}`;
+  }
+
+  dashboardGreeting(): string {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    return `${part}, Welcome to SugamFlow`;
+  }
+
+  sessionDisplayName(): string {
+    return this.auth.getUsername() || this.authUserDraft || this.loginUsername || 'User';
+  }
+
+  sessionInitials(): string {
+    const name = this.sessionDisplayName().trim();
+    if (!name) {
+      return 'SF';
+    }
+    const parts = name.split(/[\s._-]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  }
+
+  unreadNotificationCount(): number {
+    const summary = this.practiceNotificationSummary;
+    if (summary && summary['unreadCount'] != null) {
+      return Number(summary['unreadCount']) || 0;
+    }
+    return (this.practiceNotifications || []).filter((n) => !n['readAt'] && n['status'] !== 'READ').length;
   }
 
   logout(): void {
@@ -1263,14 +1380,18 @@ export class AppComponent implements OnInit, OnDestroy {
         this.orderEnabled = !!s.orderEnabled;
         this.orderProductMapped = !!s.orderProductMapped;
         this.aiProviderLabel = s.aiProvider || '';
-        this.message =
+        this.developerStatusLine =
           `${s.service} phase ${s.phase}` +
           (s.convertEnabled ? ' · convert on' : ' · convert off') +
           (s.orderEnabled ? ' · order on' : ' · order off') +
           (s.ctiEnabled ? ' · CTI on' : ' · CTI off') +
           (s.aiProvider ? ` · AI ${s.aiProvider}` : '') +
           (s.inboundSigningEnabled ? ' · inbound signing on' : ' · inbound signing off');
+        if (this.showDeveloperTools) {
+          this.message = this.developerStatusLine;
+        }
         this.error = '';
+        this.uiChange.notify();
       },
       error: (err) => this.setError(err, 'Status check failed — is crm-service on :8095?'),
     });
@@ -1373,9 +1494,19 @@ export class AppComponent implements OnInit, OnDestroy {
   loadCurrentWorkspace(): void {
     this.api.currentWorkspace().subscribe({
       next: (ws) => {
+        const wasPractice = this.isPracticeFirm();
         this.workspace = ws;
         this.templateCode = ws.templateCode || this.templateCode;
         this.loadPipelinesAndStages(ws.defaultPipelineId);
+        // applyModule may have run before workspace arrived — reload practice home bindings once firm type is known.
+        if (this.isPracticeFirm() && this.module === 'home' && !wasPractice) {
+          this.loadPracticePartnerBriefing();
+          this.loadPracticeComplianceCalendar();
+          this.invoiceFilterStatus = '';
+          this.loadPracticeInvoices();
+          this.loadPracticeNotifications();
+        }
+        this.uiChange.notify();
       },
       error: () => {
         /* no workspace yet */
@@ -3607,6 +3738,7 @@ export class AppComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this.practiceInvoices = [];
+          this.uiChange.notify();
         },
       });
   }
