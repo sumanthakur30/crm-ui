@@ -3,6 +3,29 @@
         <h2>Create account</h2>
         <form class="form" (ngSubmit)="ui.createAccount()">
           <label>Name * <input required [(ngModel)]="ui.accountForm.name" name="aName" placeholder="Acme Pvt Ltd" /></label>
+          <label>Trade name <input [(ngModel)]="ui.accountForm.tradeName" name="aTrade" /></label>
+          <div class="row wrap">
+            <label
+              >Entity type
+              <select [(ngModel)]="ui.accountForm.entityType" name="aEntity">
+                <option *ngFor="let t of ui.practiceEntityTypes" [ngValue]="t">{{ t }}</option>
+              </select>
+            </label>
+            <label
+              >Status
+              <select [(ngModel)]="ui.accountForm.clientStatus" name="aStatus">
+                <option *ngFor="let s of ui.practiceClientStatuses" [ngValue]="s">{{ s }}</option>
+              </select>
+            </label>
+          </div>
+          <div class="row wrap">
+            <label>PAN <input [(ngModel)]="ui.accountForm.pan" name="aPan" /></label>
+            <label>TAN <input [(ngModel)]="ui.accountForm.tan" name="aTan" /></label>
+          </div>
+          <div class="row wrap">
+            <label>CIN <input [(ngModel)]="ui.accountForm.cin" name="aCin" /></label>
+            <label>LLPIN <input [(ngModel)]="ui.accountForm.llpin" name="aLlpin" /></label>
+          </div>
           <label>GSTIN <input [(ngModel)]="ui.accountForm.gstin" name="aGstin" /></label>
           <div class="row wrap">
             <label>Phone <input [(ngModel)]="ui.accountForm.phone" name="aPhone" /></label>
@@ -12,7 +35,7 @@
             <label>State <input [(ngModel)]="ui.accountForm.stateCode" name="aState" placeholder="KA" /></label>
             <label>PIN <input [(ngModel)]="ui.accountForm.pincode" name="aPin" /></label>
           </div>
-          <button type="submit" class="btn primary" [disabled]="ui.busy">Save account</button>
+          <button type="submit" class="btn primary" [disabled]="ui.busy">Save client</button>
         </form>
       </section>
       <section class="panel">
@@ -30,15 +53,16 @@
     </div>
     <div class="grid-2">
       <section class="panel">
-        <h2>Accounts</h2>
+        <h2>Clients / Accounts</h2>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Entity</th>
+                <th>Status</th>
                 <th>GSTIN</th>
                 <th>Phone</th>
-                <th>State</th>
               </tr>
             </thead>
             <tbody>
@@ -49,12 +73,13 @@
                 (click)="ui.selectAccount(a)"
               >
                 <td>{{ a.name }}</td>
+                <td class="muted">{{ a.entityType || '—' }}</td>
+                <td>{{ a.clientStatus || '—' }}</td>
                 <td class="muted">{{ a.gstin || '—' }}</td>
                 <td>{{ a.phone || '—' }}</td>
-                <td class="muted">{{ a.stateCode || '—' }} {{ a.pincode || '' }}</td>
               </tr>
               <tr *ngIf="!ui.accounts.length">
-                <td colspan="4" class="muted">No accounts yet — create one for B2B selling.</td>
+                <td colspan="5" class="muted">No clients yet — create a Client Master record.</td>
               </tr>
             </tbody>
           </table>

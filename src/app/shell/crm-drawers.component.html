@@ -615,12 +615,15 @@
   </section>
 </aside>
 
-<!-- Account 360 drawer -->
+<!-- Client 360 drawer (Accounts desk) -->
 <aside class="drawer" *ngIf="ui.module === 'accounts' && ui.selectedAccount as acct">
   <div class="drawer-head">
     <div>
       <h2>{{ acct.name }}</h2>
-      <p class="muted">#{{ acct.id }} · {{ acct.gstin || 'no GSTIN' }}</p>
+      <p class="muted">
+        #{{ acct.id }} · {{ acct.entityType || 'OTHER' }} · {{ acct.clientStatus || 'PROSPECT' }} ·
+        {{ acct.gstin || 'no GSTIN' }}
+      </p>
     </div>
     <button type="button" class="btn ghost" (click)="ui.closeAccount()">Close</button>
   </div>
@@ -628,6 +631,21 @@
   <div class="row wrap" style="margin-bottom: 0.75rem">
     <button type="button" class="btn" [class.primary]="ui.accountTab === 'overview'" (click)="ui.accountTab = 'overview'">
       Overview
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'contacts'" (click)="ui.accountTab = 'contacts'">
+      Contacts
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'work'" (click)="ui.accountTab = 'work'">
+      Work
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'compliance'" (click)="ui.accountTab = 'compliance'">
+      Compliance
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'finance'" (click)="ui.accountTab = 'finance'">
+      Finance
+    </button>
+    <button type="button" class="btn" [class.primary]="ui.accountTab === 'documents'" (click)="ui.accountTab = 'documents'">
+      Docs
     </button>
     <button type="button" class="btn" [class.primary]="ui.accountTab === 'erp'" (click)="ui.accountTab = 'erp'">
       ERP
@@ -639,6 +657,9 @@
 
   <ng-container *ngIf="ui.accountTab === 'overview'">
     <dl class="meta">
+      <div><dt>Entity</dt><dd>{{ acct.entityType || '—' }}</dd></div>
+      <div><dt>Status</dt><dd>{{ acct.clientStatus || '—' }}</dd></div>
+      <div><dt>PAN</dt><dd>{{ acct.pan || '—' }}</dd></div>
       <div><dt>Phone</dt><dd>{{ acct.phone || '—' }}</dd></div>
       <div><dt>Email</dt><dd>{{ acct.email || '—' }}</dd></div>
       <div><dt>State / PIN</dt><dd>{{ acct.stateCode || '—' }} {{ acct.pincode || '' }}</dd></div>
@@ -692,6 +713,39 @@
         <li *ngIf="!ui.contacts.length" class="muted">No contacts.</li>
       </ul>
     </section>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'contacts'">
+    <ul class="member-list">
+      <li *ngFor="let c of ui.contacts">
+        <strong>{{ c.displayName }}</strong>
+        <span class="muted">{{ c.title || '—' }} · {{ c.phone || c.email || '' }}</span>
+      </li>
+      <li *ngIf="!ui.contacts.length" class="muted">No contacts — add from the Clients desk.</li>
+    </ul>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'work'">
+    <p class="hint">Assignments and practice tasks wire in Phase 3. Linked CRM work below.</p>
+    <ul class="member-list">
+      <li *ngFor="let o of ui.accountSummaryRows('opportunities')">
+        <strong>#{{ o['id'] }}</strong>
+        <span class="muted">{{ o['name'] }} · {{ o['status'] }}</span>
+      </li>
+      <li *ngIf="!ui.accountSummaryRows('opportunities').length" class="muted">No engagements yet.</li>
+    </ul>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'compliance'">
+    <p class="hint">Statutory compliance calendar arrives in Phase 3. Tab is wired for Client 360.</p>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'finance'">
+    <p class="hint">Retainership invoices and ageing arrive in Phase 5. Tab is wired for Client 360.</p>
+  </ng-container>
+
+  <ng-container *ngIf="ui.accountTab === 'documents'">
+    <p class="hint">Document vault and client requests arrive in Phase 4. Tab is wired for Client 360.</p>
   </ng-container>
 
   <ng-container *ngIf="ui.accountTab === 'erp'">

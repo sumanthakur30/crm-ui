@@ -30,7 +30,9 @@
       >
         Insights
       </a>
-      <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">Accounts</a>
+      <a routerLink="/accounts" routerLinkActive="primary" class="btn" [class.primary]="ui.module === 'accounts'">{{
+        ui.isPracticeFirm() ? 'Clients' : 'Accounts'
+      }}</a>
       <a
         *ngIf="ui.can('campaigns')"
         routerLink="/campaigns"

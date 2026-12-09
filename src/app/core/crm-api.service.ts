@@ -26,6 +26,7 @@ import {
   OpportunityUpsert,
   Page,
   Pipeline,
+  PracticeDashboard,
   Quotation,
   QuotationUpsert,
   Sequence,
@@ -603,6 +604,36 @@ export class CrmApiService {
 
   getAccountSummary(id: number): Observable<Record<string, unknown>> {
     return this.http.get<Record<string, unknown>>(`${this.base}/accounts/${id}/summary`);
+  }
+
+  getClient360(accountId: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/clients/${accountId}/360`);
+  }
+
+  practiceDashboard(): Observable<PracticeDashboard> {
+    return this.http.get<PracticeDashboard>(`${this.base}/practice/dashboard`);
+  }
+
+  practiceFirm(): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/firm`);
+  }
+
+  ensurePracticeFirmDefaults(): Observable<Record<string, unknown>> {
+    return this.http.post<Record<string, unknown>>(`${this.base}/practice/firm/ensure-defaults`, {});
+  }
+
+  listPracticeServiceCategories(): Observable<Record<string, unknown>[]> {
+    return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/service-categories`);
+  }
+
+  seedPracticeServiceCategories(): Observable<Record<string, unknown>[]> {
+    return this.http.post<Record<string, unknown>[]>(`${this.base}/practice/service-categories/seed`, {});
+  }
+
+  practiceEntityMeta(): Observable<{ entityTypes: string[]; clientStatuses: string[] }> {
+    return this.http.get<{ entityTypes: string[]; clientStatuses: string[] }>(
+      `${this.base}/practice/meta/entity-types`
+    );
   }
 
   accountTimeline(id: number): Observable<TimelineItem[]> {
