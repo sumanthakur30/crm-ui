@@ -79,6 +79,15 @@
         Docs
       </a>
       <a
+        *ngIf="ui.isPracticeFirm()"
+        routerLink="/finance"
+        routerLinkActive="primary"
+        class="btn"
+        [class.primary]="ui.module === 'finance'"
+      >
+        Finance
+      </a>
+      <a
         *ngIf="ui.can('campaigns')"
         routerLink="/campaigns"
         routerLinkActive="primary"
