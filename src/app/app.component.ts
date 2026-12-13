@@ -4352,6 +4352,12 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
     this.busy = true;
+    const partnerOwnerUserId = (this.accountForm.partnerOwnerUserId || '').trim() || null;
+    if (partnerOwnerUserId && /^\d{10}$/.test(partnerOwnerUserId)) {
+      this.error =
+        'Partner owner must be a team user id (not a phone). Pick a member from the list, or clear the field.';
+      return;
+    }
     const payload: Partial<CrmAccount> & { name: string } = {
       name: this.accountForm.name.trim(),
       entityType: this.accountForm.entityType || 'OTHER',
@@ -4366,9 +4372,13 @@ export class AppComponent implements OnInit, OnDestroy {
       email: this.accountForm.email || null,
       stateCode: this.accountForm.stateCode || null,
       pincode: this.accountForm.pincode || null,
-      partnerOwnerUserId: this.accountForm.partnerOwnerUserId || null,
-      branchId: this.accountForm.branchId,
+      partnerOwnerUserId,
     };
+    // Only send branchId when set (or when editing so clear is explicit). Omit on create
+    // when Branch is "—" — older crm-service rejected explicit null with "id required".
+    if (this.accountForm.branchId != null || this.accountForm.id != null) {
+      payload.branchId = this.accountForm.branchId;
+    }
     if (this.accountForm.id != null) {
       payload.id = this.accountForm.id;
     }
