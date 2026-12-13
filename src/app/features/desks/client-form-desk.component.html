@@ -72,8 +72,13 @@
       <h3>Practice</h3>
       <div class="row wrap">
         <label>
-          Partner owner user id
-          <input [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner" placeholder="partner user id" />
+          Partner owner
+          <select [(ngModel)]="ui.accountForm.partnerOwnerUserId" name="aPartner">
+            <option value="">— unassigned —</option>
+            <option *ngFor="let m of ui.members" [value]="m.userId">
+              {{ m.displayName || m.userId }}
+            </option>
+          </select>
         </label>
         <label>
           Branch
