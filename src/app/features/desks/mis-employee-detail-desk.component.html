@@ -1,0 +1,74 @@
+<ng-container *ngIf="ui.selectedPracticeEmployee as emp; else loadingEmployee">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Employee</p>
+      <h2>{{ emp['displayName'] }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        {{ emp['roleCode'] }} ·
+        <span class="badge" [class.ok]="emp['active'] !== false" [class.warn]="emp['active'] === false">
+          {{ emp['active'] === false ? 'ARCHIVED' : 'ACTIVE' }}
+        </span>
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openMisDirectory()">Back to MIS</button>
+      <button type="button" class="btn" (click)="ui.openMisEmployeeEdit(emp)">Edit</button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="emp['active'] !== false"
+        (click)="ui.requestArchivePracticeEmployee(emp)"
+      >
+        Archive
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="emp['active'] === false"
+        [disabled]="ui.busy"
+        (click)="ui.restorePracticeEmployee(emp)"
+      >
+        Restore
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmEmployee?.['id'] === emp['id']">
+    <h3>Archive {{ emp['displayName'] }}?</h3>
+    <p class="hint">
+      Soft archive sets <strong>active = false</strong>. The employee stays in the database and appears under the
+      Archived filter. No hard delete.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchivePracticeEmployee()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchivePracticeEmployee()">Cancel</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="form-section">
+      <h3>Overview</h3>
+      <div class="row wrap">
+        <label>Email <input [ngModel]="emp['email'] || '—'" name="eEmail" readonly /></label>
+        <label>User id <input [ngModel]="emp['userId'] || '—'" name="eUser" readonly /></label>
+        <label>Role <input [ngModel]="emp['roleCode'] || '—'" name="eRole" readonly /></label>
+      </div>
+      <div class="row wrap">
+        <label>Cost ₹/hr <input [ngModel]="emp['costRatePerHour'] ?? '—'" name="eCost" readonly /></label>
+        <label>Capacity hrs/wk <input [ngModel]="emp['capacityHoursWeek'] ?? '—'" name="eCap" readonly /></label>
+      </div>
+    </div>
+  </section>
+</ng-container>
+
+<ng-template #loadingEmployee>
+  <header class="page-head">
+    <div>
+      <p class="section-label">Employee</p>
+      <h2>Loading…</h2>
+    </div>
+    <button type="button" class="btn" (click)="ui.openMisDirectory()">Back to MIS</button>
+  </header>
+</ng-template>

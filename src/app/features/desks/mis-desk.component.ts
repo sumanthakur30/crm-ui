@@ -21,4 +21,19 @@ export class MisDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'mis');
   }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.ui.archiveConfirmEmployee = null;
+    this.ui.selectedPracticeEmployee = null;
+    if (!this.ui.accounts.length) {
+      this.ui.loadAccounts();
+    }
+    this.ui.loadPracticeMisDesk();
+  }
+
+  setEmpStatus(status: string): void {
+    this.ui.misEmployeeStatusFilter = status;
+    this.ui.notifyUi();
+  }
 }
