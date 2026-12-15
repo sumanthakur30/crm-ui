@@ -1,59 +1,47 @@
-<div class="grid-2">
-  <section class="panel">
-    <div class="row between wrap">
-      <h2>Compliance master</h2>
-      <div class="row wrap">
-        <button type="button" class="btn" (click)="ui.loadPracticeComplianceItems()">Refresh</button>
-        <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCompliance()">
-          Seed defaults
-        </button>
-      </div>
-    </div>
-    <p class="hint">Configurable due dates with effective date, source ref, and change history. Filing never marks FILED without confirmation fields.</p>
-    <table class="data">
-      <thead>
-        <tr>
-          <th>Code</th>
-          <th>Name</th>
-          <th>Freq</th>
-          <th>Due day</th>
-          <th>Effective</th>
-          <th>Source</th>
-          <th>Active</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let c of ui.practiceComplianceItems">
-          <td>{{ c['code'] }}</td>
-          <td>{{ c['name'] }}</td>
-          <td>{{ c['frequency'] }}</td>
-          <td>{{ c['dueDayOfMonth'] || '—' }}</td>
-          <td>{{ c['effectiveFrom'] || '—' }}</td>
-          <td class="muted">{{ c['sourceRef'] || '—' }}</td>
-          <td>{{ c['active'] ? 'Y' : 'N' }}</td>
-        </tr>
-        <tr *ngIf="!ui.practiceComplianceItems.length">
-          <td colspan="7" class="muted">No compliance items — seed defaults for GST/IT/ROC stubs.</td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
-
-  <section class="panel">
-    <div class="row between wrap">
-      <h2>Month calendar</h2>
-      <div class="row wrap">
-        <label>From <input type="date" [(ngModel)]="ui.complianceCalendarFrom" name="calFrom" /></label>
-        <label>To <input type="date" [(ngModel)]="ui.complianceCalendarTo" name="calTo" /></label>
-        <label>Client id <input type="number" [(ngModel)]="ui.complianceCalendarAccountId" name="calAcct" /></label>
-        <label>Assignee <input [(ngModel)]="ui.complianceCalendarAssignee" name="calAsg" /></label>
-        <button type="button" class="btn primary" (click)="ui.loadPracticeComplianceCalendar()">Load</button>
-      </div>
-    </div>
-    <p class="hint" *ngIf="ui.practiceComplianceCalendar as cal">
-      {{ cal['from'] }} → {{ cal['to'] }} · {{ cal['count'] || 0 }} due items
+<header class="page-head">
+  <div>
+    <h2>Compliance</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Calendar-first due work, then master items — filter, open, add or archive.
     </p>
-    <table class="data">
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="refresh()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.seedPracticeCompliance()">Seed defaults</button>
+    <button type="button" class="btn primary" (click)="ui.openComplianceCreate()">Add item</button>
+  </div>
+</header>
+
+<section class="panel">
+  <div class="row between wrap">
+    <div>
+      <h2 style="margin: 0">Month calendar</h2>
+      <p class="hint" style="margin: 0.25rem 0 0" *ngIf="ui.practiceComplianceCalendar as cal">
+        {{ cal['from'] }} → {{ cal['to'] }} · {{ cal['count'] || 0 }} due items
+      </p>
+    </div>
+    <button type="button" class="btn primary" (click)="ui.loadPracticeComplianceCalendar()">Load calendar</button>
+  </div>
+  <div class="row wrap" style="margin: 0.65rem 0">
+    <label>From <input type="date" [(ngModel)]="ui.complianceCalendarFrom" name="calFrom" /></label>
+    <label>To <input type="date" [(ngModel)]="ui.complianceCalendarTo" name="calTo" /></label>
+    <label>
+      Client
+      <select [(ngModel)]="ui.complianceCalendarAccountId" name="calAcct">
+        <option [ngValue]="null">All clients</option>
+        <option *ngFor="let a of ui.accounts" [ngValue]="a.id">{{ a.name }} · #{{ a.id }}</option>
+      </select>
+    </label>
+    <label>
+      Assignee
+      <select [(ngModel)]="ui.complianceCalendarAssignee" name="calAsg">
+        <option value="">Any</option>
+        <option *ngFor="let m of ui.members" [value]="m.userId">{{ m.displayName || m.userId }}</option>
+      </select>
+    </label>
+  </div>
+  <div class="table-wrap">
+    <table>
       <thead>
         <tr>
           <th>Due</th>
@@ -68,31 +56,130 @@
         <tr *ngFor="let e of ui.practiceComplianceEvents">
           <td>{{ e['dueDate'] || '—' }}</td>
           <td>{{ e['title'] }}</td>
-          <td>{{ e['accountId'] }}</td>
-          <td>{{ e['assigneeUserId'] || '—' }}</td>
-          <td>{{ e['status'] }}</td>
-          <td>{{ e['complianceStatus'] || '—' }}</td>
+          <td>{{ ui.accountName($any(e['accountId'])) }}</td>
+          <td class="muted">{{ e['assigneeUserId'] || '—' }}</td>
+          <td>{{ e['status'] || '—' }}</td>
+          <td class="muted">{{ e['complianceStatus'] || '—' }}</td>
         </tr>
         <tr *ngIf="!ui.practiceComplianceEvents.length">
           <td colspan="6" class="muted">No due work in this range.</td>
         </tr>
       </tbody>
     </table>
-  </section>
+  </div>
+</section>
+
+<div class="grid-3" style="margin: 0.75rem 0" *ngIf="ui.complianceStatusCounts() as counts">
+  <article class="panel compact">
+    <h3>Master total</h3>
+    <p>{{ counts['TOTAL'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Active</h3>
+    <p>{{ counts['ACTIVE'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Archived</h3>
+    <p>{{ counts['ARCHIVED'] || 0 }}</p>
+  </article>
 </div>
+
+<section class="panel">
+  <div class="row between wrap" style="margin-bottom: 0.65rem">
+    <div>
+      <h2 style="margin: 0">Compliance master</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        Configurable due rules — filing never marks FILED without confirmation fields.
+        <span *ngIf="ui.complianceListQuery.trim()"> · filtered {{ ui.filteredPracticeComplianceItems().length }}</span>
+      </p>
+    </div>
+  </div>
+
+  <div class="row wrap" style="margin-bottom: 0.65rem">
+    <label style="flex: 1; min-width: 14rem">
+      Search
+      <input
+        [(ngModel)]="ui.complianceListQuery"
+        name="compSearch"
+        placeholder="Code, name, category…"
+        (ngModelChange)="ui.notifyUi()"
+      />
+    </label>
+  </div>
+
+  <div class="lifecycle" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.complianceStatusFilter === ''" (click)="setStatus('')">
+      Working <span>{{ (ui.complianceStatusCounts()['TOTAL'] || 0) - (ui.complianceStatusCounts()['ARCHIVED'] || 0) }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.complianceStatusFilter === 'ACTIVE'" (click)="setStatus('ACTIVE')">
+      Active <span>{{ ui.complianceStatusCounts()['ACTIVE'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.complianceStatusFilter === 'ARCHIVED'"
+      (click)="setStatus('ARCHIVED')"
+    >
+      Archived <span>{{ ui.complianceStatusCounts()['ARCHIVED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.complianceStatusFilter === 'ALL'" (click)="setStatus('ALL')">
+      All <span>{{ ui.complianceStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Freq</th>
+          <th>Due day</th>
+          <th>Effective</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of ui.filteredPracticeComplianceItems()" class="clickable">
+          <td [routerLink]="['/compliance', c['id']]"><strong>{{ c['code'] }}</strong></td>
+          <td [routerLink]="['/compliance', c['id']]">
+            {{ c['name'] }}
+            <div class="muted" *ngIf="c['category']">{{ c['category'] }}</div>
+          </td>
+          <td class="muted" [routerLink]="['/compliance', c['id']]">{{ c['frequency'] }}</td>
+          <td [routerLink]="['/compliance', c['id']]">{{ c['dueDayOfMonth'] || '—' }}</td>
+          <td class="muted" [routerLink]="['/compliance', c['id']]">{{ c['effectiveFrom'] || '—' }}</td>
+          <td [routerLink]="['/compliance', c['id']]">
+            <span class="badge" [class.ok]="c['active'] !== false" [class.warn]="c['active'] === false">
+              {{ c['active'] === false ? 'ARCHIVED' : 'ACTIVE' }}
+            </span>
+          </td>
+          <td class="row wrap">
+            <a class="btn ghost" [routerLink]="['/compliance', c['id']]">Open</a>
+            <a class="btn ghost" [routerLink]="['/compliance', c['id'], 'edit']" (click)="ui.fillComplianceItemForm(c)">Edit</a>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.filteredPracticeComplianceItems().length">
+          <td colspan="7" class="muted">No compliance items — seed defaults or add an item.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 
 <section class="panel" style="margin-top: 0.75rem">
   <div class="row between wrap">
-    <h2>Reminders (scaffold)</h2>
+    <div>
+      <h2 style="margin: 0">Reminders</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">Configurable intervals; IN_APP stubs.</p>
+    </div>
     <div class="row wrap">
       <button type="button" class="btn" (click)="ui.loadPracticeReminders()">Refresh</button>
-      <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.processPracticeReminders()">
-        Process due
-      </button>
+      <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.processPracticeReminders()">Process due</button>
     </div>
   </div>
-  <p class="hint">Configurable intervals; IN_APP / notification-table stubs.</p>
-  <ul class="member-list">
+  <ul class="member-list" style="margin-top: 0.65rem">
     <li *ngFor="let r of ui.practiceReminders">
       <strong>#{{ r['id'] }}</strong>
       <span class="muted">

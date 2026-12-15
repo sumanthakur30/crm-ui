@@ -410,7 +410,13 @@ export class AppComponent implements OnInit, OnDestroy {
   ];
   readonly practiceCommChannels = ['CALL', 'MEETING', 'NOTE', 'FOLLOW_UP', 'EMAIL_STUB', 'WHATSAPP_STUB'];
   documentRequestFilterStatus = '';
+  /** Docs directory chips: '' = working (hides REJECTED), ALL, or a status value. */
+  docsStatusFilter = '';
+  docsListQuery = '';
+  selectedPracticeDocumentRequest: Record<string, unknown> | null = null;
+  archiveConfirmDocumentRequest: Record<string, unknown> | null = null;
   documentRequestForm = {
+    id: null as number | null,
     title: '',
     accountId: null as number | null,
     fiscalYear: '',
@@ -456,6 +462,26 @@ export class AppComponent implements OnInit, OnDestroy {
   complianceCalendarTo = '';
   complianceCalendarAccountId: number | null = null;
   complianceCalendarAssignee = '';
+  /** Compliance master chips: '' = working (hides archived), ACTIVE, ARCHIVED, ALL. */
+  complianceStatusFilter = '';
+  complianceListQuery = '';
+  selectedPracticeComplianceItem: Record<string, unknown> | null = null;
+  archiveConfirmComplianceItem: Record<string, unknown> | null = null;
+  complianceItemForm = {
+    id: null as number | null,
+    code: '',
+    name: '',
+    category: '',
+    description: '',
+    frequency: 'MONTHLY',
+    dueDayOfMonth: null as number | null,
+    dueMonthOfYear: null as number | null,
+    leadDays: 7 as number | null,
+    effectiveFrom: '',
+    effectiveTo: '',
+    sourceRef: '',
+    active: true,
+  };
 
   contactForm = {
     displayName: '',
@@ -952,14 +978,24 @@ export class AppComponent implements OnInit, OnDestroy {
       this.error = this.upgradeHint(m);
       return;
     }
-    // Do not strip /accounts/:id (Client 360) or /catalogue/:id when already under those modules.
+    // Do not strip child routes when already under accounts / catalogue / work / compliance / documents.
     const url = this.router.url.split('?')[0];
     const stayOnAccountsChild =
       m === 'accounts' && (url === '/accounts' || url.startsWith('/accounts/'));
     const stayOnCatalogueChild =
       m === 'catalogue' && (url === '/catalogue' || url.startsWith('/catalogue/'));
     const stayOnWorkChild = m === 'work' && (url === '/work' || url.startsWith('/work/'));
-    if (!stayOnAccountsChild && !stayOnCatalogueChild && !stayOnWorkChild) {
+    const stayOnComplianceChild =
+      m === 'compliance' && (url === '/compliance' || url.startsWith('/compliance/'));
+    const stayOnDocumentsChild =
+      m === 'documents' && (url === '/documents' || url.startsWith('/documents/'));
+    if (
+      !stayOnAccountsChild &&
+      !stayOnCatalogueChild &&
+      !stayOnWorkChild &&
+      !stayOnComplianceChild &&
+      !stayOnDocumentsChild
+    ) {
       void this.router.navigate(['/', m]);
     }
     this.applyModule(m, true);
@@ -1041,6 +1077,9 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadPracticeComplianceItems();
       this.loadPracticeComplianceCalendar();
       this.loadPracticeReminders();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
     } else if (m === 'documents') {
       if (!this.isPracticeFirm()) {
         this.error = 'Documents desk is for CA/CS practice workspaces (template CA_CS_PRACTICE).';
@@ -2856,6 +2895,244 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  filteredPracticeComplianceItems(): Record<string, unknown>[] {
+    const q = (this.complianceListQuery || '').trim().toLowerCase();
+    const status = (this.complianceStatusFilter || '').trim().toUpperCase();
+    return this.practiceComplianceItems.filter((c) => {
+      const active = c['active'] !== false;
+      if (status === 'ALL') {
+        // keep
+      } else if (status === 'ARCHIVED') {
+        if (active) {
+          return false;
+        }
+      } else if (status === 'ACTIVE') {
+        if (!active) {
+          return false;
+        }
+      } else if (!active) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [c['code'], c['name'], c['category'], c['frequency'], c['sourceRef'], c['description']]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  complianceStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.practiceComplianceItems.length,
+      ACTIVE: 0,
+      ARCHIVED: 0,
+    };
+    for (const c of this.practiceComplianceItems) {
+      if (c['active'] === false) {
+        counts['ARCHIVED']++;
+      } else {
+        counts['ACTIVE']++;
+      }
+    }
+    return counts;
+  }
+
+  openComplianceDirectory(): void {
+    this.archiveConfirmComplianceItem = null;
+    void this.router.navigate(['/compliance']);
+  }
+
+  openComplianceCreate(): void {
+    this.resetComplianceItemForm();
+    void this.router.navigate(['/compliance/new']);
+  }
+
+  openComplianceItem(item: Record<string, unknown> | { id: unknown }): void {
+    const id = Number(item?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    void this.router.navigateByUrl(`/compliance/${id}`);
+  }
+
+  openComplianceEdit(item: Record<string, unknown>): void {
+    const id = Number(item?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.fillComplianceItemForm(item);
+    void this.router.navigateByUrl(`/compliance/${id}/edit`);
+  }
+
+  resetComplianceItemForm(): void {
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = String(today.getMonth() + 1).padStart(2, '0');
+    const d = String(today.getDate()).padStart(2, '0');
+    this.complianceItemForm = {
+      id: null,
+      code: '',
+      name: '',
+      category: '',
+      description: '',
+      frequency: 'MONTHLY',
+      dueDayOfMonth: null,
+      dueMonthOfYear: null,
+      leadDays: 7,
+      effectiveFrom: `${y}-${m}-${d}`,
+      effectiveTo: '',
+      sourceRef: '',
+      active: true,
+    };
+  }
+
+  fillComplianceItemForm(item: Record<string, unknown>): void {
+    this.complianceItemForm = {
+      id: Number(item['id']) || null,
+      code: String(item['code'] || ''),
+      name: String(item['name'] || ''),
+      category: String(item['category'] || ''),
+      description: String(item['description'] || ''),
+      frequency: String(item['frequency'] || 'MONTHLY'),
+      dueDayOfMonth: item['dueDayOfMonth'] != null ? Number(item['dueDayOfMonth']) : null,
+      dueMonthOfYear: item['dueMonthOfYear'] != null ? Number(item['dueMonthOfYear']) : null,
+      leadDays: item['leadDays'] != null ? Number(item['leadDays']) : 7,
+      effectiveFrom: String(item['effectiveFrom'] || ''),
+      effectiveTo: String(item['effectiveTo'] || ''),
+      sourceRef: String(item['sourceRef'] || ''),
+      active: item['active'] !== false,
+    };
+  }
+
+  loadPracticeComplianceItemById(id: number, thenEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open compliance item';
+      this.uiChange.notify();
+      return;
+    }
+    this.api.getPracticeComplianceItem(id).subscribe({
+      next: (item) => {
+        this.selectedPracticeComplianceItem = item;
+        if (thenEdit) {
+          this.fillComplianceItemForm(item);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.selectedPracticeComplianceItem = null;
+        this.setError(err, 'Failed to load compliance item');
+        this.uiChange.notify();
+      },
+    });
+  }
+
+  savePracticeComplianceItem(): void {
+    const f = this.complianceItemForm;
+    if (!f.code.trim() || !f.name.trim()) {
+      this.error = 'Code and name are required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      code: f.code.trim(),
+      name: f.name.trim(),
+      category: f.category || undefined,
+      description: f.description || undefined,
+      frequency: f.frequency,
+      dueDayOfMonth: f.dueDayOfMonth,
+      dueMonthOfYear: f.dueMonthOfYear,
+      leadDays: f.leadDays,
+      effectiveFrom: f.effectiveFrom || undefined,
+      effectiveTo: f.effectiveTo || undefined,
+      sourceRef: f.sourceRef || undefined,
+      active: f.active !== false,
+    };
+    const req =
+      f.id != null
+        ? this.api.updatePracticeComplianceItem(f.id, body)
+        : this.api.createPracticeComplianceItem(body);
+    req.subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = f.id != null ? 'Compliance item updated' : 'Compliance item saved';
+        this.error = '';
+        this.loadPracticeComplianceItems();
+        const id = Number(saved?.['id'] ?? f.id);
+        if (Number.isFinite(id)) {
+          this.selectedPracticeComplianceItem = saved;
+          void this.router.navigateByUrl(`/compliance/${id}`);
+        } else {
+          this.openComplianceDirectory();
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save compliance item failed');
+      },
+    });
+  }
+
+  requestArchivePracticeComplianceItem(item: Record<string, unknown>): void {
+    this.archiveConfirmComplianceItem = item;
+    this.uiChange.notify();
+  }
+
+  cancelArchivePracticeComplianceItem(): void {
+    this.archiveConfirmComplianceItem = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchivePracticeComplianceItem(): void {
+    const item = this.archiveConfirmComplianceItem;
+    const id = Number(item?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeComplianceItem(id, { active: false }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['name'] || 'Item'} archived`;
+        this.error = '';
+        this.archiveConfirmComplianceItem = null;
+        this.selectedPracticeComplianceItem = saved;
+        this.loadPracticeComplianceItems();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Archive failed');
+      },
+    });
+  }
+
+  restorePracticeComplianceItem(item: Record<string, unknown>): void {
+    const id = Number(item?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeComplianceItem(id, { active: true }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['name'] || 'Item'} restored`;
+        this.error = '';
+        this.selectedPracticeComplianceItem = saved;
+        this.loadPracticeComplianceItems();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Restore failed');
+      },
+    });
+  }
+
   seedPracticeCompliance(): void {
     this.busy = true;
     this.api.seedPracticeComplianceItems().subscribe({
@@ -3079,54 +3356,246 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadPracticeDocumentRequests(): void {
-    this.api
-      .listPracticeDocumentRequests(undefined, this.documentRequestFilterStatus || undefined)
-      .subscribe({
-        next: (rows) => {
-          this.practiceDocumentRequests = rows || [];
-          this.uiChange.notify();
-        },
-        error: () => {
-          this.practiceDocumentRequests = [];
-        },
-      });
+    // Directory chips filter client-side; avoid double-filtering with server status.
+    this.api.listPracticeDocumentRequests(undefined, undefined).subscribe({
+      next: (rows) => {
+        this.practiceDocumentRequests = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceDocumentRequests = [];
+      },
+    });
   }
 
-  createPracticeDocumentRequest(): void {
+  filteredPracticeDocumentRequests(): Record<string, unknown>[] {
+    const q = (this.docsListQuery || '').trim().toLowerCase();
+    const status = (this.docsStatusFilter || '').trim().toUpperCase();
+    return this.practiceDocumentRequests.filter((r) => {
+      const st = String(r['status'] || 'REQUESTED').toUpperCase();
+      if (status === 'ALL') {
+        // keep
+      } else if (status === 'REJECTED') {
+        if (st !== 'REJECTED') {
+          return false;
+        }
+      } else if (status === 'RECEIVED') {
+        if (st !== 'RECEIVED' && st !== 'PARTIALLY_RECEIVED') {
+          return false;
+        }
+      } else if (status) {
+        if (st !== status) {
+          return false;
+        }
+      } else if (st === 'REJECTED') {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [
+        r['title'],
+        r['description'],
+        r['fiscalYear'],
+        r['status'],
+        this.accountName(r['accountId'] as number),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  docsStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.practiceDocumentRequests.length,
+      REQUESTED: 0,
+      PARTIALLY_RECEIVED: 0,
+      RECEIVED: 0,
+      VERIFIED: 0,
+      REJECTED: 0,
+    };
+    for (const r of this.practiceDocumentRequests) {
+      const st = String(r['status'] || 'REQUESTED').toUpperCase();
+      if (counts[st] != null) {
+        counts[st]++;
+      }
+    }
+    return counts;
+  }
+
+  openDocsDirectory(): void {
+    this.archiveConfirmDocumentRequest = null;
+    void this.router.navigate(['/documents']);
+  }
+
+  openDocsCreate(): void {
+    this.resetDocumentRequestForm();
+    void this.router.navigate(['/documents/new']);
+  }
+
+  openDocsRequest(request: Record<string, unknown> | { id: unknown }): void {
+    const id = Number(request?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    void this.router.navigateByUrl(`/documents/${id}`);
+  }
+
+  openDocsEdit(request: Record<string, unknown>): void {
+    const id = Number(request?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.fillDocumentRequestForm(request);
+    void this.router.navigateByUrl(`/documents/${id}/edit`);
+  }
+
+  resetDocumentRequestForm(): void {
+    this.documentRequestForm = {
+      id: null,
+      title: '',
+      accountId: null,
+      fiscalYear: '',
+      dueDate: '',
+      description: '',
+    };
+  }
+
+  fillDocumentRequestForm(request: Record<string, unknown>): void {
+    this.documentRequestForm = {
+      id: Number(request['id']) || null,
+      title: String(request['title'] || ''),
+      accountId: request['accountId'] != null ? Number(request['accountId']) : null,
+      fiscalYear: String(request['fiscalYear'] || ''),
+      dueDate: String(request['dueDate'] || ''),
+      description: String(request['description'] || ''),
+    };
+  }
+
+  loadPracticeDocumentRequestById(id: number, thenEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open document request';
+      this.uiChange.notify();
+      return;
+    }
+    this.api.getPracticeDocumentRequest(id).subscribe({
+      next: (request) => {
+        this.selectedPracticeDocumentRequest = request;
+        if (thenEdit) {
+          this.fillDocumentRequestForm(request);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.selectedPracticeDocumentRequest = null;
+        this.setError(err, 'Failed to load document request');
+        this.uiChange.notify();
+      },
+    });
+  }
+
+  savePracticeDocumentRequest(): void {
     const f = this.documentRequestForm;
     if (!f.title.trim() || !f.accountId) {
-      this.error = 'Title and account id required';
+      this.error = 'Title and client are required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      title: f.title.trim(),
+      accountId: f.accountId,
+      fiscalYear: f.fiscalYear || undefined,
+      dueDate: f.dueDate || undefined,
+      description: f.description || undefined,
+    };
+    if (f.id != null) {
+      this.api.updatePracticeDocumentRequest(f.id, body).subscribe({
+        next: (saved) => {
+          this.busy = false;
+          this.message = 'Document request updated';
+          this.error = '';
+          this.selectedPracticeDocumentRequest = saved;
+          this.loadPracticeDocumentRequests();
+          void this.router.navigateByUrl(`/documents/${f.id}`);
+          this.uiChange.notify();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Update document request failed');
+        },
+      });
+      return;
+    }
+    this.api.createPracticeDocumentRequest(body).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = 'Document request created';
+        this.error = '';
+        this.loadPracticeDocumentRequests();
+        this.loadPracticeNotifications();
+        if (this.selectedAccount?.id === f.accountId) {
+          this.loadPracticeClientDocuments(f.accountId);
+        }
+        const id = Number(saved?.['id']);
+        if (Number.isFinite(id)) {
+          this.selectedPracticeDocumentRequest = saved;
+          void this.router.navigateByUrl(`/documents/${id}`);
+        } else {
+          this.openDocsDirectory();
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create document request failed');
+      },
+    });
+  }
+
+  /** @deprecated Prefer savePracticeDocumentRequest + dedicated routes. */
+  createPracticeDocumentRequest(): void {
+    this.savePracticeDocumentRequest();
+  }
+
+  requestArchivePracticeDocumentRequest(request: Record<string, unknown>): void {
+    this.archiveConfirmDocumentRequest = request;
+    this.uiChange.notify();
+  }
+
+  cancelArchivePracticeDocumentRequest(): void {
+    this.archiveConfirmDocumentRequest = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchivePracticeDocumentRequest(): void {
+    const request = this.archiveConfirmDocumentRequest;
+    const id = Number(request?.['id']);
+    if (!Number.isFinite(id)) {
       return;
     }
     this.busy = true;
     this.api
-      .createPracticeDocumentRequest({
-        title: f.title.trim(),
-        accountId: f.accountId,
-        fiscalYear: f.fiscalYear || undefined,
-        dueDate: f.dueDate || undefined,
-        description: f.description || undefined,
+      .transitionPracticeDocumentRequest(id, {
+        status: 'REJECTED',
+        rejectionReason: 'Archived from Docs desk',
       })
       .subscribe({
-        next: () => {
+        next: (saved) => {
           this.busy = false;
-          this.message = 'Document request created';
-          this.documentRequestForm = {
-            title: '',
-            accountId: f.accountId,
-            fiscalYear: '',
-            dueDate: '',
-            description: '',
-          };
+          this.message = `${saved['title'] || 'Request'} archived (REJECTED)`;
+          this.error = '';
+          this.archiveConfirmDocumentRequest = null;
+          this.selectedPracticeDocumentRequest = saved;
           this.loadPracticeDocumentRequests();
           this.loadPracticeNotifications();
-          if (this.selectedAccount?.id === f.accountId) {
-            this.loadPracticeClientDocuments(f.accountId);
-          }
+          this.uiChange.notify();
         },
         error: (err) => {
           this.busy = false;
-          this.setError(err, 'Create document request failed');
+          this.setError(err, 'Archive failed');
         },
       });
   }
@@ -3144,14 +3613,16 @@ export class AppComponent implements OnInit, OnDestroy {
         rejectionReason: status === 'REJECTED' ? 'Incomplete pack' : undefined,
       })
       .subscribe({
-        next: () => {
+        next: (saved) => {
           this.busy = false;
           this.message = `Request → ${status}`;
+          this.selectedPracticeDocumentRequest = saved;
           this.loadPracticeDocumentRequests();
           this.loadPracticeNotifications();
           if (this.selectedAccount?.id) {
             this.loadPracticeClientDocuments(this.selectedAccount.id);
           }
+          this.uiChange.notify();
         },
         error: (err) => {
           this.busy = false;

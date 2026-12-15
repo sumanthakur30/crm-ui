@@ -21,4 +21,25 @@ export class ComplianceDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'compliance');
   }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.ui.archiveConfirmComplianceItem = null;
+    this.ui.selectedPracticeComplianceItem = null;
+    if (!this.ui.accounts.length) {
+      this.ui.loadAccounts();
+    }
+    this.refresh();
+  }
+
+  refresh(): void {
+    this.ui.loadPracticeComplianceItems();
+    this.ui.loadPracticeComplianceCalendar();
+    this.ui.loadPracticeReminders();
+  }
+
+  setStatus(status: string): void {
+    this.ui.complianceStatusFilter = status;
+    this.ui.notifyUi();
+  }
 }

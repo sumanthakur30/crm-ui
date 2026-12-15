@@ -1,0 +1,89 @@
+<ng-container *ngIf="ui.selectedPracticeDocumentRequest as req; else loadingRequest">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Document request</p>
+      <h2>{{ req['title'] }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        #{{ req['id'] }} · {{ ui.accountName($any(req['accountId'])) }} · {{ req['fiscalYear'] || 'no FY' }} ·
+        <span
+          class="badge"
+          [class.ok]="req['status'] === 'VERIFIED' || req['status'] === 'RECEIVED'"
+          [class.warn]="req['status'] === 'REJECTED'"
+        >
+          {{ req['status'] || 'REQUESTED' }}
+        </span>
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openDocsDirectory()">Back to directory</button>
+      <button type="button" class="btn" (click)="ui.openDocsEdit(req)">Edit</button>
+      <button
+        type="button"
+        class="btn ghost"
+        *ngIf="req['status'] !== 'RECEIVED' && req['status'] !== 'VERIFIED' && req['status'] !== 'REJECTED'"
+        (click)="ui.transitionPracticeDocumentRequest($any(req['id']), 'RECEIVED')"
+      >
+        Mark received
+      </button>
+      <button
+        type="button"
+        class="btn ghost"
+        *ngIf="req['status'] !== 'VERIFIED' && req['status'] !== 'REJECTED'"
+        (click)="ui.transitionPracticeDocumentRequest($any(req['id']), 'VERIFIED')"
+      >
+        Verify
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="req['status'] !== 'REJECTED'"
+        (click)="ui.requestArchivePracticeDocumentRequest(req)"
+      >
+        Archive
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmDocumentRequest?.['id'] === req['id']">
+    <h3>Archive {{ req['title'] }}?</h3>
+    <p class="hint">
+      Soft archive sets status to <strong>REJECTED</strong>. The request stays in the database and appears under the
+      Archived filter. No hard delete.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchivePracticeDocumentRequest()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchivePracticeDocumentRequest()">Cancel</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="form-section">
+      <h3>Overview</h3>
+      <div class="row wrap">
+        <label>Client <input [ngModel]="ui.accountName($any(req['accountId']))" name="dAcct" readonly /></label>
+        <label>Due <input [ngModel]="req['dueDate'] || '—'" name="dDue" readonly /></label>
+        <label>Received <input [ngModel]="req['receivedCount'] || 0" name="dRecv" readonly /></label>
+      </div>
+      <label>Description <textarea [ngModel]="req['description'] || ''" name="dDesc" rows="2" readonly></textarea></label>
+      <div class="row wrap" *ngIf="req['rejectionReason']">
+        <label>Rejection reason <input [ngModel]="req['rejectionReason']" name="dRej" readonly /></label>
+      </div>
+      <div class="row wrap" *ngIf="req['verifiedBy']">
+        <label>Verified by <input [ngModel]="req['verifiedBy']" name="dVer" readonly /></label>
+        <label>Verified at <input [ngModel]="req['verifiedAt'] || '—'" name="dVerAt" readonly /></label>
+      </div>
+    </div>
+  </section>
+</ng-container>
+
+<ng-template #loadingRequest>
+  <header class="page-head">
+    <div>
+      <p class="section-label">Document request</p>
+      <h2>Loading…</h2>
+    </div>
+    <button type="button" class="btn" (click)="ui.openDocsDirectory()">Back to directory</button>
+  </header>
+</ng-template>
