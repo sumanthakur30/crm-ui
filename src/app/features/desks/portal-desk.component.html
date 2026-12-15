@@ -1,37 +1,183 @@
-<div class="row wrap" style="margin-bottom: 0.75rem">
-  <button type="button" class="btn" (click)="ui.loadPracticePortalDesk()">Refresh</button>
-  <span class="muted">Client portal — own firm-linked record only (foundation, not full production portal)</span>
+<header class="page-head">
+  <div>
+    <p class="section-label">Client portal</p>
+    <h2>Portal</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Your firm-linked record — requests, work status, invoices, and vault.
+      Foundation view (not a full production portal).
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.loadPracticePortalDesk()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn primary" (click)="toggleUpload()">
+      {{ showUpload ? 'Hide upload' : 'Upload to vault' }}
+    </button>
+  </div>
+</header>
+
+<section class="panel compact" *ngIf="ui.portalMe as me; else noPortalProfile">
+  <div class="row wrap" style="justify-content: space-between; align-items: flex-start">
+    <div>
+      <h3 style="margin: 0">{{ $any(me['profile'])?.name || 'Linked client' }}</h3>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        {{ $any(me['profile'])?.entityType || '—' }} ·
+        <span
+          class="badge"
+          [class.ok]="$any(me['profile'])?.clientStatus === 'ACTIVE'"
+          [class.warn]="$any(me['profile'])?.clientStatus === 'ON_HOLD' || $any(me['profile'])?.clientStatus === 'INACTIVE'"
+        >
+          {{ $any(me['profile'])?.clientStatus || '—' }}
+        </span>
+      </p>
+    </div>
+    <p class="muted" style="margin: 0; text-align: right">
+      Portal user {{ $any(me['portalUser'])?.userId || '—' }}<br />
+      {{ me['scope'] || '—' }} · {{ me['role'] || '—' }}
+    </p>
+  </div>
+</section>
+<ng-template #noPortalProfile>
+  <section class="panel compact">
+    <h3>No portal profile</h3>
+    <p class="hint">
+      Sign in as a linked portal user (X-User-Id with an active portal link). Staff can link users from Advanced.
+    </p>
+  </section>
+</ng-template>
+
+<div class="grid-3" style="margin: 0.75rem 0" *ngIf="ui.portalSummaryCounts() as s">
+  <article class="panel compact">
+    <h3>Open requests</h3>
+    <p>{{ s['openRequests'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Open work</h3>
+    <p>{{ s['openAssignments'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Unpaid invoices</h3>
+    <p>{{ s['unpaidInvoices'] || 0 }}</p>
+  </article>
 </div>
 
-<section class="panel compact" *ngIf="ui.portalMe as me">
-  <h2>My profile</h2>
-  <p>
-    <strong>{{ $any(me['profile'])?.name || '—' }}</strong>
-    · {{ $any(me['profile'])?.entityType || '—' }}
-    · {{ $any(me['profile'])?.clientStatus || '—' }}
-  </p>
-  <p class="muted">
-    Portal user {{ $any(me['portalUser'])?.userId }} · scope {{ me['scope'] }} · role {{ me['role'] }}
-  </p>
-</section>
-
-<div class="grid-2">
-  <section class="panel">
-    <h2>Upload to vault</h2>
+<section class="panel" *ngIf="showUpload" style="margin-bottom: 0.75rem">
+  <div class="form-section">
+    <h3>Upload to vault</h3>
+    <p class="hint">
+      Note-style upload (title + text). Multipart file picker is out of scope for this foundation slice.
+    </p>
     <form class="form" (ngSubmit)="ui.portalUploadDocument()">
-      <label>Title <input required [(ngModel)]="ui.portalUploadForm.title" name="portalTitle" /></label>
-      <label>File name <input [(ngModel)]="ui.portalUploadForm.fileName" name="portalFile" /></label>
+      <div class="row wrap">
+        <label>Title * <input required [(ngModel)]="ui.portalUploadForm.title" name="portalTitle" /></label>
+        <label>File name <input [(ngModel)]="ui.portalUploadForm.fileName" name="portalFile" /></label>
+      </div>
       <label
         >Text content
         <textarea rows="4" [(ngModel)]="ui.portalUploadForm.textContent" name="portalText"></textarea>
       </label>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Upload</button>
+      <div class="row wrap" style="margin-top: 0.5rem">
+        <button type="submit" class="btn primary" [disabled]="ui.busy">Upload</button>
+        <button type="button" class="btn" (click)="toggleUpload()">Cancel</button>
+      </div>
     </form>
-  </section>
+  </div>
+</section>
 
-  <section class="panel">
-    <h2>Document requests</h2>
-    <table class="table" *ngIf="ui.portalDocumentRequests.length; else noReq">
+<section class="panel">
+  <div class="row wrap" style="justify-content: space-between; margin-bottom: 0.65rem">
+    <div>
+      <h3 style="margin: 0">Document requests</h3>
+      <p class="hint" style="margin: 0.2rem 0 0">
+        Packs your firm asked for — upload responses via Upload to vault.
+        <span *ngIf="ui.portalRequestListQuery.trim()">
+          · filtered {{ ui.filteredPortalDocumentRequests().length }}
+        </span>
+      </p>
+    </div>
+  </div>
+
+  <div class="lifecycle" style="margin-bottom: 0.65rem">
+    <button type="button" class="chip" [class.active]="ui.portalRequestStatusFilter === ''" (click)="setRequestStatus('')">
+      Working
+      <span>{{ (ui.portalRequestStatusCounts()['TOTAL'] || 0) - (ui.portalRequestStatusCounts()['VERIFIED'] || 0) - (ui.portalRequestStatusCounts()['REJECTED'] || 0) }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.portalRequestStatusFilter === 'REQUESTED'"
+      (click)="setRequestStatus('REQUESTED')"
+    >
+      Requested <span>{{ ui.portalRequestStatusCounts()['REQUESTED'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.portalRequestStatusFilter === 'RECEIVED'"
+      (click)="setRequestStatus('RECEIVED')"
+    >
+      Received <span>{{ ui.portalRequestStatusCounts()['RECEIVED'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.portalRequestStatusFilter === 'VERIFIED'"
+      (click)="setRequestStatus('VERIFIED')"
+    >
+      Verified <span>{{ ui.portalRequestStatusCounts()['VERIFIED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.portalRequestStatusFilter === 'ALL'" (click)="setRequestStatus('ALL')">
+      All <span>{{ ui.portalRequestStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
+  <label style="display: block; margin-bottom: 0.65rem">
+    Search
+    <input
+      [(ngModel)]="ui.portalRequestListQuery"
+      name="portalReqSearch"
+      placeholder="Title, status, due…"
+      (ngModelChange)="ui.notifyUi()"
+    />
+  </label>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Due</th>
+          <th>FY</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of ui.filteredPortalDocumentRequests()">
+          <td><strong>{{ r['title'] }}</strong></td>
+          <td>
+            <span
+              class="badge"
+              [class.ok]="r['status'] === 'VERIFIED' || r['status'] === 'RECEIVED'"
+              [class.warn]="r['status'] === 'REQUESTED' || r['status'] === 'REJECTED'"
+            >
+              {{ r['status'] }}
+            </span>
+          </td>
+          <td class="muted">{{ r['dueDate'] || '—' }}</td>
+          <td class="muted">{{ r['fiscalYear'] || '—' }}</td>
+        </tr>
+        <tr *ngIf="!ui.filteredPortalDocumentRequests().length">
+          <td colspan="4" class="muted">No document requests in this filter.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <h3>Assignment status</h3>
+  <p class="hint">Work your firm is doing for you — read-only.</p>
+  <div class="table-wrap">
+    <table>
       <thead>
         <tr>
           <th>Title</th>
@@ -40,99 +186,118 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let r of ui.portalDocumentRequests">
-          <td>{{ r['title'] }}</td>
-          <td>{{ r['status'] }}</td>
-          <td>{{ r['dueDate'] || '—' }}</td>
+        <tr *ngFor="let a of ui.portalAssignments">
+          <td>{{ a['title'] }}</td>
+          <td>
+            <span
+              class="badge"
+              [class.ok]="a['status'] === 'COMPLETED' || a['status'] === 'DELIVERED'"
+              [class.warn]="a['status'] === 'CANCELLED' || a['status'] === 'BLOCKED'"
+            >
+              {{ a['status'] }}
+            </span>
+          </td>
+          <td class="muted">{{ a['dueDate'] || '—' }}</td>
+        </tr>
+        <tr *ngIf="!ui.portalAssignments.length">
+          <td colspan="3" class="muted">No assignments yet.</td>
         </tr>
       </tbody>
     </table>
-    <ng-template #noReq><p class="muted">No open requests</p></ng-template>
-  </section>
-</div>
+  </div>
+</section>
 
 <div class="grid-2" style="margin-top: 0.75rem">
   <section class="panel">
-    <h2>Invoices</h2>
-    <table class="table" *ngIf="ui.portalInvoices.length; else noInv">
-      <thead>
-        <tr>
-          <th>Number</th>
-          <th>Status</th>
-          <th>Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let inv of ui.portalInvoices">
-          <td>{{ inv['invoiceNumber'] }}</td>
-          <td>{{ inv['status'] }}</td>
-          <td>{{ inv['totalAmount'] }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <ng-template #noInv><p class="muted">No invoices</p></ng-template>
+    <h3>Invoices</h3>
+    <p class="hint">Issued bills for your account.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Number</th>
+            <th>Status</th>
+            <th>Total</th>
+            <th>Due</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let inv of ui.portalInvoices">
+            <td><strong>{{ inv['invoiceNumber'] }}</strong></td>
+            <td>
+              <span
+                class="badge"
+                [class.ok]="inv['status'] === 'PAID' || inv['status'] === 'ISSUED'"
+                [class.warn]="inv['status'] === 'CANCELLED' || inv['status'] === 'PARTIAL'"
+              >
+                {{ inv['status'] }}
+              </span>
+            </td>
+            <td>₹ {{ inv['totalAmount'] }}</td>
+            <td class="muted">₹ {{ inv['outstandingAmount'] ?? '—' }}</td>
+          </tr>
+          <tr *ngIf="!ui.portalInvoices.length">
+            <td colspan="4" class="muted">No invoices.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="panel">
-    <h2>Payments</h2>
-    <table class="table" *ngIf="ui.portalPayments.length; else noPay">
-      <thead>
-        <tr>
-          <th>Receipt</th>
-          <th>Amount</th>
-          <th>Date</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let p of ui.portalPayments">
-          <td>{{ p['receiptNumber'] }}</td>
-          <td>{{ p['amount'] }}</td>
-          <td>{{ p['paymentDate'] }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <ng-template #noPay><p class="muted">No payments</p></ng-template>
+    <h3>Payments</h3>
+    <p class="hint">Receipts recorded against your invoices.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Receipt</th>
+            <th>Amount</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of ui.portalPayments">
+            <td>{{ p['receiptNumber'] }}</td>
+            <td>₹ {{ p['amount'] }}</td>
+            <td class="muted">{{ p['paymentDate'] || '—' }}</td>
+          </tr>
+          <tr *ngIf="!ui.portalPayments.length">
+            <td colspan="3" class="muted">No payments.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </div>
 
 <section class="panel" style="margin-top: 0.75rem">
-  <h2>Assignment status</h2>
-  <table class="table" *ngIf="ui.portalAssignments.length; else noAsg">
-    <thead>
-      <tr>
-        <th>Title</th>
-        <th>Status</th>
-        <th>Due</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let a of ui.portalAssignments">
-        <td>{{ a['title'] }}</td>
-        <td>{{ a['status'] }}</td>
-        <td>{{ a['dueDate'] || '—' }}</td>
-      </tr>
-    </tbody>
-  </table>
-  <ng-template #noAsg><p class="muted">No assignments</p></ng-template>
-</section>
-
-<section class="panel" style="margin-top: 0.75rem">
-  <h2>My vault documents</h2>
-  <table class="table" *ngIf="ui.portalDocuments.length; else noDoc">
-    <thead>
-      <tr>
-        <th>Title</th>
-        <th>FY</th>
-        <th>Version</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let d of ui.portalDocuments">
-        <td>{{ d['title'] || d['fileName'] }}</td>
-        <td>{{ d['fiscalYear'] || '—' }}</td>
-        <td>{{ d['currentVersion'] || '—' }}</td>
-      </tr>
-    </tbody>
-  </table>
-  <ng-template #noDoc><p class="muted">No documents yet</p></ng-template>
+  <div class="row wrap" style="justify-content: space-between; margin-bottom: 0.5rem">
+    <div>
+      <h3 style="margin: 0">My vault</h3>
+      <p class="hint" style="margin: 0.2rem 0 0">Documents already in your firm vault.</p>
+    </div>
+    <button type="button" class="btn ghost" (click)="toggleUpload()">Upload</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>FY</th>
+          <th>Version</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let d of ui.portalDocuments">
+          <td>{{ d['title'] || d['fileName'] }}</td>
+          <td class="muted">{{ d['fiscalYear'] || '—' }}</td>
+          <td class="muted">{{ d['currentVersion'] || '—' }}</td>
+        </tr>
+        <tr *ngIf="!ui.portalDocuments.length">
+          <td colspan="3" class="muted">No documents yet — use Upload to vault.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </section>

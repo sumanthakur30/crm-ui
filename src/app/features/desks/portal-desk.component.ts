@@ -12,6 +12,8 @@ import { CrmDeskComponentBase } from './crm-desk.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PortalDeskComponent extends CrmDeskComponentBase {
+  showUpload = false;
+
   constructor(
     @Inject(CRM_UI) ui: AppComponent,
     changes: CrmUiChangeService,
@@ -20,5 +22,26 @@ export class PortalDeskComponent extends CrmDeskComponentBase {
     nav: CrmNavService
   ) {
     super(ui, changes, cdr, route, nav, 'portal');
+  }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.showUpload = false;
+    this.ui.portalRequestStatusFilter = '';
+    this.ui.portalRequestListQuery = '';
+    this.ui.loadPracticePortalDesk();
+  }
+
+  toggleUpload(): void {
+    this.showUpload = !this.showUpload;
+    if (!this.showUpload) {
+      this.ui.resetPortalUploadForm();
+    }
+    this.ui.notifyUi();
+  }
+
+  setRequestStatus(status: string): void {
+    this.ui.portalRequestStatusFilter = status;
+    this.ui.notifyUi();
   }
 }

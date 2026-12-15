@@ -324,6 +324,9 @@ export class AppComponent implements OnInit, OnDestroy {
   portalAssignments: Record<string, unknown>[] = [];
   portalDocuments: Record<string, unknown>[] = [];
   portalDocumentRequests: Record<string, unknown>[] = [];
+  /** Portal request chips: '' = working (hides VERIFIED/REJECTED), status, or ALL. */
+  portalRequestListQuery = '';
+  portalRequestStatusFilter = '';
   clientBranchFilterId: number | null = null;
   partnerMineOnly = false;
   /** Clients desk search (name / PAN / GSTIN / phone / trade name). */
@@ -3785,6 +3788,72 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  portalSummaryCounts(): Record<string, number> {
+    const openReq = this.portalDocumentRequests.filter((r) => {
+      const st = String(r['status'] || '').toUpperCase();
+      return st === 'REQUESTED' || st === 'PARTIALLY_RECEIVED';
+    }).length;
+    const openAsg = this.portalAssignments.filter((a) => {
+      const st = String(a['status'] || '').toUpperCase();
+      return st !== 'COMPLETED' && st !== 'DELIVERED' && st !== 'CANCELLED';
+    }).length;
+    const unpaid = this.portalInvoices.filter((inv) => {
+      const st = String(inv['status'] || '').toUpperCase();
+      return st === 'ISSUED' || st === 'PARTIAL';
+    }).length;
+    return {
+      openRequests: openReq,
+      openAssignments: openAsg,
+      unpaidInvoices: unpaid,
+      vaultDocs: this.portalDocuments.length,
+    };
+  }
+
+  portalRequestStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.portalDocumentRequests.length,
+      REQUESTED: 0,
+      PARTIALLY_RECEIVED: 0,
+      RECEIVED: 0,
+      VERIFIED: 0,
+      REJECTED: 0,
+    };
+    for (const r of this.portalDocumentRequests) {
+      const st = String(r['status'] || 'REQUESTED').toUpperCase();
+      if (counts[st] != null) {
+        counts[st]++;
+      }
+    }
+    return counts;
+  }
+
+  filteredPortalDocumentRequests(): Record<string, unknown>[] {
+    const q = this.portalRequestListQuery.trim().toLowerCase();
+    const filter = this.portalRequestStatusFilter;
+    return this.portalDocumentRequests.filter((r) => {
+      const st = String(r['status'] || '').toUpperCase();
+      if (filter === '') {
+        if (st === 'VERIFIED' || st === 'REJECTED') {
+          return false;
+        }
+      } else if (filter !== 'ALL' && st !== filter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [r['title'], r['status'], r['dueDate'], r['fiscalYear'], r['description']]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  resetPortalUploadForm(): void {
+    this.portalUploadForm = { title: '', fileName: 'upload.txt', textContent: '' };
+  }
+
   portalUploadDocument(): void {
     if (!this.portalUploadForm.title.trim()) {
       this.error = 'Title required';
@@ -3801,7 +3870,7 @@ export class AppComponent implements OnInit, OnDestroy {
         next: () => {
           this.busy = false;
           this.message = 'Document uploaded to vault';
-          this.portalUploadForm = { title: '', fileName: 'upload.txt', textContent: '' };
+          this.resetPortalUploadForm();
           this.loadPracticePortalDesk();
         },
         error: (err) => {
