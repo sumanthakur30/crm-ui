@@ -1,0 +1,84 @@
+<ng-container *ngIf="ui.selectedPracticeComplianceItem as item; else loadingItem">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Compliance item</p>
+      <h2>{{ item['name'] }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        {{ item['code'] }} · {{ item['frequency'] || '—' }} ·
+        <span class="badge" [class.ok]="item['active'] !== false" [class.warn]="item['active'] === false">
+          {{ item['active'] === false ? 'ARCHIVED' : 'ACTIVE' }}
+        </span>
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openComplianceDirectory()">Back to desk</button>
+      <button type="button" class="btn" (click)="ui.openComplianceEdit(item)">Edit</button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="item['active'] !== false"
+        (click)="ui.requestArchivePracticeComplianceItem(item)"
+      >
+        Archive
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="item['active'] === false"
+        [disabled]="ui.busy"
+        (click)="ui.restorePracticeComplianceItem(item)"
+      >
+        Restore
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmComplianceItem?.['id'] === item['id']">
+    <h3>Archive {{ item['name'] }}?</h3>
+    <p class="hint">
+      Soft archive sets <strong>active = false</strong>. The item stays in the database and appears under the Archived
+      filter. No hard delete.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchivePracticeComplianceItem()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchivePracticeComplianceItem()">Cancel</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="form-section">
+      <h3>Overview</h3>
+      <div class="row wrap">
+        <label>Code <input [ngModel]="item['code']" name="vCode" readonly /></label>
+        <label>Category <input [ngModel]="item['category'] || '—'" name="vCat" readonly /></label>
+        <label>Frequency <input [ngModel]="item['frequency'] || '—'" name="vFreq" readonly /></label>
+      </div>
+      <label>Description <input [ngModel]="item['description'] || ''" name="vDesc" readonly /></label>
+    </div>
+    <div class="form-section">
+      <h3>Due rule</h3>
+      <div class="row wrap">
+        <label>Due day <input [ngModel]="item['dueDayOfMonth'] ?? '—'" name="vDue" readonly /></label>
+        <label>Due month <input [ngModel]="item['dueMonthOfYear'] ?? '—'" name="vMon" readonly /></label>
+        <label>Lead days <input [ngModel]="item['leadDays'] ?? '—'" name="vLead" readonly /></label>
+      </div>
+      <div class="row wrap">
+        <label>Effective from <input [ngModel]="item['effectiveFrom'] || '—'" name="vFrom" readonly /></label>
+        <label>Effective to <input [ngModel]="item['effectiveTo'] || '—'" name="vTo" readonly /></label>
+        <label>Source <input [ngModel]="item['sourceRef'] || '—'" name="vSrc" readonly /></label>
+      </div>
+    </div>
+  </section>
+</ng-container>
+
+<ng-template #loadingItem>
+  <header class="page-head">
+    <div>
+      <p class="section-label">Compliance item</p>
+      <h2>Loading…</h2>
+    </div>
+    <button type="button" class="btn" (click)="ui.openComplianceDirectory()">Back to desk</button>
+  </header>
+</ng-template>

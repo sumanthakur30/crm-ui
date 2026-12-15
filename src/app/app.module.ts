@@ -28,11 +28,15 @@ import { CatalogueDeskComponent } from './features/desks/catalogue-desk.componen
 import { CatalogueDetailDeskComponent } from './features/desks/catalogue-detail-desk.component';
 import { CatalogueFormDeskComponent } from './features/desks/catalogue-form-desk.component';
 import { ComplianceDeskComponent } from './features/desks/compliance-desk.component';
+import { ComplianceDetailDeskComponent } from './features/desks/compliance-detail-desk.component';
+import { ComplianceFormDeskComponent } from './features/desks/compliance-form-desk.component';
 import { ProposalsDeskComponent } from './features/desks/proposals-desk.component';
 import { WorkDeskComponent } from './features/desks/work-desk.component';
 import { WorkDetailDeskComponent } from './features/desks/work-detail-desk.component';
 import { WorkFormDeskComponent } from './features/desks/work-form-desk.component';
 import { DocumentsDeskComponent } from './features/desks/documents-desk.component';
+import { DocumentsDetailDeskComponent } from './features/desks/documents-detail-desk.component';
+import { DocumentsFormDeskComponent } from './features/desks/documents-form-desk.component';
 import { FinanceDeskComponent } from './features/desks/finance-desk.component';
 import { MisDeskComponent } from './features/desks/mis-desk.component';
 import { PortalDeskComponent } from './features/desks/portal-desk.component';
@@ -62,7 +66,11 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     WorkFormDeskComponent,
     WorkDetailDeskComponent,
     ComplianceDeskComponent,
+    ComplianceFormDeskComponent,
+    ComplianceDetailDeskComponent,
     DocumentsDeskComponent,
+    DocumentsFormDeskComponent,
+    DocumentsDetailDeskComponent,
     FinanceDeskComponent,
     MisDeskComponent,
     PortalDeskComponent,

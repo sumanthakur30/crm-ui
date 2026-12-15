@@ -891,6 +891,10 @@ export class CrmApiService {
     });
   }
 
+  getPracticeComplianceItem(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/compliance-items/${id}`);
+  }
+
   seedPracticeComplianceItems(): Observable<Record<string, unknown>[]> {
     return this.http.post<Record<string, unknown>[]>(
       `${this.base}/practice/compliance-items/seed`,
@@ -1057,8 +1061,22 @@ export class CrmApiService {
     });
   }
 
+  getPracticeDocumentRequest(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/document-requests/${id}`);
+  }
+
   createPracticeDocumentRequest(body: Record<string, unknown>): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/document-requests`, body);
+  }
+
+  updatePracticeDocumentRequest(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(
+      `${this.base}/practice/document-requests/${id}`,
+      body
+    );
   }
 
   transitionPracticeDocumentRequest(

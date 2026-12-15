@@ -10,6 +10,8 @@ import { CatalogueDetailDeskComponent } from './features/desks/catalogue-detail-
 import { CatalogueFormDeskComponent } from './features/desks/catalogue-form-desk.component';
 import { CommissionDeskComponent } from './features/desks/commission-desk.component';
 import { ComplianceDeskComponent } from './features/desks/compliance-desk.component';
+import { ComplianceDetailDeskComponent } from './features/desks/compliance-detail-desk.component';
+import { ComplianceFormDeskComponent } from './features/desks/compliance-form-desk.component';
 import { DealsDeskComponent } from './features/desks/deals-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { HomeDeskComponent } from './features/desks/home-desk.component';
@@ -24,6 +26,8 @@ import { WorkDeskComponent } from './features/desks/work-desk.component';
 import { WorkDetailDeskComponent } from './features/desks/work-detail-desk.component';
 import { WorkFormDeskComponent } from './features/desks/work-form-desk.component';
 import { DocumentsDeskComponent } from './features/desks/documents-desk.component';
+import { DocumentsDetailDeskComponent } from './features/desks/documents-detail-desk.component';
+import { DocumentsFormDeskComponent } from './features/desks/documents-form-desk.component';
 import { FinanceDeskComponent } from './features/desks/finance-desk.component';
 import { MisDeskComponent } from './features/desks/mis-desk.component';
 import { PortalDeskComponent } from './features/desks/portal-desk.component';
@@ -51,7 +55,13 @@ const routes: Routes = [
   { path: 'work/:assignmentId/edit', component: WorkFormDeskComponent },
   { path: 'work/:assignmentId', component: WorkDetailDeskComponent },
   { path: 'work', component: WorkDeskComponent },
+  { path: 'compliance/new', component: ComplianceFormDeskComponent },
+  { path: 'compliance/:itemId/edit', component: ComplianceFormDeskComponent },
+  { path: 'compliance/:itemId', component: ComplianceDetailDeskComponent },
   { path: 'compliance', component: ComplianceDeskComponent },
+  { path: 'documents/new', component: DocumentsFormDeskComponent },
+  { path: 'documents/:requestId/edit', component: DocumentsFormDeskComponent },
+  { path: 'documents/:requestId', component: DocumentsDetailDeskComponent },
   { path: 'documents', component: DocumentsDeskComponent },
   { path: 'finance', component: FinanceDeskComponent },
   { path: 'mis', component: MisDeskComponent },

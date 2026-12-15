@@ -1,0 +1,67 @@
+<header class="page-head">
+  <div>
+    <p class="section-label">Compliance</p>
+    <h2>{{ isEdit ? 'Edit compliance item' : 'Add compliance item' }}</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      {{ isEdit ? 'Update master fields, then save.' : 'Define a due-date rule for GST / IT / ROC and related work.' }}
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.openComplianceDirectory()">Cancel</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="isEdit && ui.complianceItemForm.id"
+      (click)="ui.openComplianceItem({ id: ui.complianceItemForm.id })"
+    >
+      View
+    </button>
+  </div>
+</header>
+
+<section class="panel">
+  <form class="form" (ngSubmit)="ui.savePracticeComplianceItem()">
+    <div class="form-section">
+      <h3>Identity</h3>
+      <div class="row wrap">
+        <label>Code * <input required [(ngModel)]="ui.complianceItemForm.code" name="cCode" [readonly]="isEdit" /></label>
+        <label>Name * <input required [(ngModel)]="ui.complianceItemForm.name" name="cName" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Category <input [(ngModel)]="ui.complianceItemForm.category" name="cCat" placeholder="GST / IT / ROC" /></label>
+        <label>
+          Frequency *
+          <select required [(ngModel)]="ui.complianceItemForm.frequency" name="cFreq">
+            <option value="ONE_TIME">ONE_TIME</option>
+            <option value="MONTHLY">MONTHLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="YEARLY">YEARLY</option>
+          </select>
+        </label>
+      </div>
+      <label>Description <input [(ngModel)]="ui.complianceItemForm.description" name="cDesc" /></label>
+    </div>
+
+    <div class="form-section">
+      <h3>Due rule</h3>
+      <div class="row wrap">
+        <label>Due day of month <input type="number" min="1" max="31" [(ngModel)]="ui.complianceItemForm.dueDayOfMonth" name="cDueDay" /></label>
+        <label>Due month of year <input type="number" min="1" max="12" [(ngModel)]="ui.complianceItemForm.dueMonthOfYear" name="cDueMon" /></label>
+        <label>Lead days <input type="number" min="0" [(ngModel)]="ui.complianceItemForm.leadDays" name="cLead" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Effective from <input type="date" [(ngModel)]="ui.complianceItemForm.effectiveFrom" name="cFrom" /></label>
+        <label>Effective to <input type="date" [(ngModel)]="ui.complianceItemForm.effectiveTo" name="cTo" /></label>
+        <label>Source ref <input [(ngModel)]="ui.complianceItemForm.sourceRef" name="cSrc" /></label>
+      </div>
+    </div>
+
+    <div class="row wrap" style="margin-top: 0.75rem">
+      <button type="submit" class="btn primary" [disabled]="ui.busy">
+        {{ isEdit ? 'Save changes' : 'Save item' }}
+      </button>
+      <button type="button" class="btn" (click)="ui.openComplianceDirectory()">Cancel</button>
+    </div>
+  </form>
+</section>

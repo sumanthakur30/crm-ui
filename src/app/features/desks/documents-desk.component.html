@@ -1,89 +1,132 @@
-<div class="grid-2">
-  <section class="panel">
-    <h2>Document request</h2>
-    <p class="hint">Requested → Partially Received → Received → Verified / Rejected. Creates an in-app notification stub.</p>
-    <form class="form" (ngSubmit)="ui.createPracticeDocumentRequest()">
-      <label>Title * <input required [(ngModel)]="ui.documentRequestForm.title" name="drTitle" /></label>
-      <label>Account id * <input type="number" required [(ngModel)]="ui.documentRequestForm.accountId" name="drAcct" /></label>
-      <label>FY <input [(ngModel)]="ui.documentRequestForm.fiscalYear" name="drFy" placeholder="2026-27" /></label>
-      <label>Due <input type="date" [(ngModel)]="ui.documentRequestForm.dueDate" name="drDue" /></label>
-      <label>Description <textarea [(ngModel)]="ui.documentRequestForm.description" name="drDesc" rows="2"></textarea></label>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Create request</button>
-    </form>
-  </section>
-
-  <section class="panel">
-    <div class="row between wrap">
-      <h2>In-app notifications</h2>
-      <div class="row wrap">
-        <button type="button" class="btn" (click)="ui.loadPracticeNotifications()">Refresh</button>
-        <button type="button" class="btn ghost" (click)="ui.seedPracticeDocumentCategories()">Seed doc categories</button>
-      </div>
-    </div>
-    <p class="hint">
-      Unread {{ ui.practiceNotificationSummary?.['unread'] || 0 }} · Email/WhatsApp config later
-      ({{ ui.practiceNotificationSummary?.['emailWhatsApp'] ? 'stub' : 'stub' }}).
+<header class="page-head">
+  <div>
+    <h2>Docs</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Document request directory — filter, open, request packs from clients.
+      <span *ngIf="ui.docsListQuery.trim()"> · filtered {{ ui.filteredPracticeDocumentRequests().length }}</span>
     </p>
-    <ul class="member-list">
-      <li *ngFor="let n of ui.practiceNotifications">
-        <strong>{{ n['eventType'] }}</strong>
-        <span class="muted">{{ n['title'] }} · {{ n['status'] }}</span>
-        <span class="row wrap" *ngIf="n['status'] === 'UNREAD'">
-          <button type="button" class="btn ghost" (click)="ui.markPracticeNotificationRead($any(n['id']))">Read</button>
-          <button type="button" class="btn ghost" (click)="ui.dismissPracticeNotification($any(n['id']))">Dismiss</button>
-        </span>
-      </li>
-      <li *ngIf="!ui.practiceNotifications.length" class="muted">No notifications yet.</li>
-    </ul>
-  </section>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="refresh()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn ghost" (click)="ui.seedPracticeDocumentCategories()">Seed categories</button>
+    <button type="button" class="btn primary" (click)="ui.openDocsCreate()">Add request</button>
+  </div>
+</header>
+
+<div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.docsStatusCounts() as counts">
+  <article class="panel compact">
+    <h3>Total</h3>
+    <p>{{ counts['TOTAL'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Open · Received</h3>
+    <p class="muted">
+      {{ (counts['REQUESTED'] || 0) + (counts['PARTIALLY_RECEIVED'] || 0) }} · {{ counts['RECEIVED'] || 0 }}
+    </p>
+  </article>
+  <article class="panel compact">
+    <h3>Verified · Rejected</h3>
+    <p class="muted">{{ counts['VERIFIED'] || 0 }} · {{ counts['REJECTED'] || 0 }}</p>
+  </article>
 </div>
 
-<section class="panel" style="margin-top: 1rem">
-  <div class="row between wrap">
-    <h2>Document requests</h2>
-    <div class="row wrap">
-      <select [(ngModel)]="ui.documentRequestFilterStatus" name="drStatus" (ngModelChange)="ui.loadPracticeDocumentRequests()">
-        <option value="">All statuses</option>
-        <option *ngFor="let s of ui.practiceDocumentRequestStatuses" [ngValue]="s">{{ s }}</option>
-      </select>
-      <button type="button" class="btn" (click)="ui.loadPracticeDocumentRequests()">Refresh</button>
-    </div>
+<section class="panel">
+  <div class="row wrap" style="margin-bottom: 0.65rem">
+    <label style="flex: 1; min-width: 14rem">
+      Search
+      <input
+        [(ngModel)]="ui.docsListQuery"
+        name="docsSearch"
+        placeholder="Title, client, FY…"
+        (ngModelChange)="ui.notifyUi()"
+      />
+    </label>
   </div>
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Id</th>
-        <th>Title</th>
-        <th>Client</th>
-        <th>FY</th>
-        <th>Status</th>
-        <th>Received</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let r of ui.practiceDocumentRequests">
-        <td>{{ r['id'] }}</td>
-        <td>{{ r['title'] }}</td>
-        <td>{{ r['accountId'] }}</td>
-        <td>{{ r['fiscalYear'] || '—' }}</td>
-        <td>{{ r['status'] }}</td>
-        <td>{{ r['receivedCount'] || 0 }}</td>
-        <td class="row wrap">
-          <button type="button" class="btn ghost" (click)="ui.transitionPracticeDocumentRequest($any(r['id']), 'RECEIVED')">
-            Received
-          </button>
-          <button type="button" class="btn ghost" (click)="ui.transitionPracticeDocumentRequest($any(r['id']), 'VERIFIED')">
-            Verify
-          </button>
-          <button type="button" class="btn ghost" (click)="ui.transitionPracticeDocumentRequest($any(r['id']), 'REJECTED')">
-            Reject
-          </button>
-        </td>
-      </tr>
-      <tr *ngIf="!ui.practiceDocumentRequests.length">
-        <td colspan="7" class="muted">No document requests yet.</td>
-      </tr>
-    </tbody>
-  </table>
+
+  <div class="lifecycle" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.docsStatusFilter === ''" (click)="setStatus('')">
+      Working <span>{{ (ui.docsStatusCounts()['TOTAL'] || 0) - (ui.docsStatusCounts()['REJECTED'] || 0) }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.docsStatusFilter === 'REQUESTED'" (click)="setStatus('REQUESTED')">
+      Requested <span>{{ ui.docsStatusCounts()['REQUESTED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.docsStatusFilter === 'RECEIVED'" (click)="setStatus('RECEIVED')">
+      Received <span>{{ ui.docsStatusCounts()['RECEIVED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.docsStatusFilter === 'VERIFIED'" (click)="setStatus('VERIFIED')">
+      Verified <span>{{ ui.docsStatusCounts()['VERIFIED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.docsStatusFilter === 'REJECTED'" (click)="setStatus('REJECTED')">
+      Archived <span>{{ ui.docsStatusCounts()['REJECTED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.docsStatusFilter === 'ALL'" (click)="setStatus('ALL')">
+      All <span>{{ ui.docsStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Client</th>
+          <th>FY</th>
+          <th>Due</th>
+          <th>Status</th>
+          <th>Received</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of ui.filteredPracticeDocumentRequests()" class="clickable">
+          <td [routerLink]="['/documents', r['id']]">
+            <strong>{{ r['title'] }}</strong>
+          </td>
+          <td [routerLink]="['/documents', r['id']]">{{ ui.accountName($any(r['accountId'])) }}</td>
+          <td class="muted" [routerLink]="['/documents', r['id']]">{{ r['fiscalYear'] || '—' }}</td>
+          <td [routerLink]="['/documents', r['id']]">{{ r['dueDate'] || '—' }}</td>
+          <td [routerLink]="['/documents', r['id']]">
+            <span
+              class="badge"
+              [class.ok]="r['status'] === 'VERIFIED' || r['status'] === 'RECEIVED'"
+              [class.warn]="r['status'] === 'REJECTED'"
+            >
+              {{ r['status'] || '—' }}
+            </span>
+          </td>
+          <td [routerLink]="['/documents', r['id']]">{{ r['receivedCount'] || 0 }}</td>
+          <td class="row wrap">
+            <a class="btn ghost" [routerLink]="['/documents', r['id']]">Open</a>
+            <a class="btn ghost" [routerLink]="['/documents', r['id'], 'edit']" (click)="ui.fillDocumentRequestForm(r)">Edit</a>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.filteredPracticeDocumentRequests().length">
+          <td colspan="7" class="muted">No document requests — add a request for a client.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <div>
+      <h2 style="margin: 0">In-app notifications</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        Unread {{ ui.practiceNotificationSummary?.['unread'] || 0 }} · Email/WhatsApp config later
+      </p>
+    </div>
+    <button type="button" class="btn" (click)="ui.loadPracticeNotifications()">Refresh</button>
+  </div>
+  <ul class="member-list" style="margin-top: 0.65rem">
+    <li *ngFor="let n of ui.practiceNotifications">
+      <strong>{{ n['eventType'] }}</strong>
+      <span class="muted">{{ n['title'] }} · {{ n['status'] }}</span>
+      <span class="row wrap" *ngIf="n['status'] === 'UNREAD'">
+        <button type="button" class="btn ghost" (click)="ui.markPracticeNotificationRead($any(n['id']))">Read</button>
+        <button type="button" class="btn ghost" (click)="ui.dismissPracticeNotification($any(n['id']))">Dismiss</button>
+      </span>
+    </li>
+    <li *ngIf="!ui.practiceNotifications.length" class="muted">No notifications yet.</li>
+  </ul>
 </section>

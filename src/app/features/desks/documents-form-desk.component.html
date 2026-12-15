@@ -1,0 +1,50 @@
+<header class="page-head">
+  <div>
+    <p class="section-label">Docs</p>
+    <h2>{{ isEdit ? 'Edit document request' : 'Add document request' }}</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      {{ isEdit ? 'Update request fields, then save.' : 'Request a document pack from a client — creates an in-app notification.' }}
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.openDocsDirectory()">Cancel</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="isEdit && ui.documentRequestForm.id"
+      (click)="ui.openDocsRequest({ id: ui.documentRequestForm.id })"
+    >
+      View
+    </button>
+  </div>
+</header>
+
+<section class="panel">
+  <form class="form" (ngSubmit)="ui.savePracticeDocumentRequest()">
+    <div class="form-section">
+      <h3>Request</h3>
+      <label>Title * <input required [(ngModel)]="ui.documentRequestForm.title" name="drTitle" /></label>
+      <label>
+        Client *
+        <select required [(ngModel)]="ui.documentRequestForm.accountId" name="drAcct">
+          <option [ngValue]="null" disabled>Select client</option>
+          <option *ngFor="let a of ui.accounts" [ngValue]="a.id">
+            {{ a.name }} · {{ a.entityType || 'OTHER' }} · #{{ a.id }}
+          </option>
+        </select>
+      </label>
+      <div class="row wrap">
+        <label>FY <input [(ngModel)]="ui.documentRequestForm.fiscalYear" name="drFy" placeholder="2026-27" /></label>
+        <label>Due <input type="date" [(ngModel)]="ui.documentRequestForm.dueDate" name="drDue" /></label>
+      </div>
+      <label>Description <textarea [(ngModel)]="ui.documentRequestForm.description" name="drDesc" rows="3"></textarea></label>
+    </div>
+
+    <div class="row wrap" style="margin-top: 0.75rem">
+      <button type="submit" class="btn primary" [disabled]="ui.busy">
+        {{ isEdit ? 'Save changes' : 'Create request' }}
+      </button>
+      <button type="button" class="btn" (click)="ui.openDocsDirectory()">Cancel</button>
+    </div>
+  </form>
+</section>
