@@ -670,6 +670,10 @@ export class CrmApiService {
     return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/services`, { params });
   }
 
+  getPracticeService(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/services/${id}`);
+  }
+
   createPracticeService(body: Record<string, unknown>): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/services`, body);
   }
@@ -806,6 +810,10 @@ export class CrmApiService {
       params = params.set('assigneeUserId', opts.assigneeUserId);
     }
     return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/assignments`, { params });
+  }
+
+  getPracticeAssignment(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/assignments/${id}`);
   }
 
   createPracticeAssignment(body: Record<string, unknown>): Observable<Record<string, unknown>> {

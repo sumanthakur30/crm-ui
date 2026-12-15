@@ -1,0 +1,82 @@
+<ng-container *ngIf="ui.selectedPracticeService as svc; else loadingService">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Catalogue service</p>
+      <h2>{{ svc['name'] }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        {{ svc['code'] }} · {{ ui.practiceCategoryLabel(svc['categoryId']) }} ·
+        <span class="badge" [class.ok]="svc['active'] !== false" [class.warn]="svc['active'] === false">
+          {{ svc['active'] === false ? 'ARCHIVED' : 'ACTIVE' }}
+        </span>
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openCatalogueDirectory()">Back to directory</button>
+      <button type="button" class="btn" (click)="ui.openCatalogueEdit(svc)">Edit</button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="svc['active'] !== false"
+        (click)="ui.requestArchivePracticeService(svc)"
+      >
+        Archive
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="svc['active'] === false"
+        [disabled]="ui.busy"
+        (click)="ui.restorePracticeService(svc)"
+      >
+        Restore
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmService?.['id'] === svc['id']">
+    <h3>Archive {{ svc['name'] }}?</h3>
+    <p class="hint">
+      Soft archive sets <strong>active = false</strong>. The service stays in the database and appears under the
+      Archived filter. No hard delete.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchivePracticeService()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchivePracticeService()">Cancel</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="form-section">
+      <h3>Overview</h3>
+      <div class="row wrap">
+        <label>Code <input [ngModel]="svc['code']" name="vCode" readonly /></label>
+        <label>Name <input [ngModel]="svc['name']" name="vName" readonly /></label>
+      </div>
+      <label>Description <input [ngModel]="svc['description'] || ''" name="vDesc" readonly /></label>
+      <div class="row wrap">
+        <label>Category <input [ngModel]="ui.practiceCategoryLabel(svc['categoryId'])" name="vCat" readonly /></label>
+        <label>SAC <input [ngModel]="svc['sacCode'] || '—'" name="vSac" readonly /></label>
+      </div>
+    </div>
+    <div class="form-section">
+      <h3>Fee</h3>
+      <div class="row wrap">
+        <label>Default fee <input [ngModel]="svc['defaultFee'] ?? '—'" name="vFee" readonly /></label>
+        <label>Frequency <input [ngModel]="svc['feeFrequency'] || '—'" name="vFreq" readonly /></label>
+      </div>
+    </div>
+  </section>
+</ng-container>
+
+<ng-template #loadingService>
+  <header class="page-head">
+    <div>
+      <p class="section-label">Catalogue service</p>
+      <h2>Loading…</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">Fetching service detail.</p>
+    </div>
+    <button type="button" class="btn" (click)="ui.openCatalogueDirectory()">Back to directory</button>
+  </header>
+</ng-template>

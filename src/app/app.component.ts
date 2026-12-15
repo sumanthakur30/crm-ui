@@ -226,13 +226,22 @@ export class AppComponent implements OnInit, OnDestroy {
   practiceSubscriptions: Record<string, unknown>[] = [];
   practiceProposals: Record<string, unknown>[] = [];
   proposalFilterStatus = '';
+  /** Catalogue directory chips: '' = working (hides archived), ACTIVE, ARCHIVED, ALL. */
+  catalogueStatusFilter = '';
+  catalogueListQuery = '';
+  catalogueCategoryFilterId: number | null = null;
+  selectedPracticeService: Record<string, unknown> | null = null;
+  archiveConfirmService: Record<string, unknown> | null = null;
   practiceServiceForm = {
+    id: null as number | null,
     categoryId: null as number | null,
     code: '',
     name: '',
     description: '',
     defaultFee: null as number | null,
     feeFrequency: 'YEARLY',
+    sacCode: '',
+    active: true,
   };
   subscriptionForm = {
     accountId: null as number | null,
@@ -424,8 +433,14 @@ export class AppComponent implements OnInit, OnDestroy {
     followUpAt: '',
   };
   assignmentFilterStatus = '';
+  /** Work directory chips: '' = working (hides CANCELLED), ALL, or a status value. */
+  workStatusFilter = '';
+  workListQuery = '';
+  selectedPracticeAssignment: Record<string, unknown> | null = null;
+  archiveConfirmAssignment: Record<string, unknown> | null = null;
   taskFilterStatus = '';
   assignmentForm = {
+    id: null as number | null,
     title: '',
     accountId: null as number | null,
     subscriptionId: null as number | null,
@@ -434,6 +449,7 @@ export class AppComponent implements OnInit, OnDestroy {
     dueDate: '',
     assigneeUserId: '',
     reviewerUserId: '',
+    status: 'OPEN',
     createDefaultTask: true,
   };
   complianceCalendarFrom = '';
@@ -936,11 +952,14 @@ export class AppComponent implements OnInit, OnDestroy {
       this.error = this.upgradeHint(m);
       return;
     }
-    // Do not strip /accounts/:id (Client 360) or /edit when already under accounts.
+    // Do not strip /accounts/:id (Client 360) or /catalogue/:id when already under those modules.
     const url = this.router.url.split('?')[0];
     const stayOnAccountsChild =
       m === 'accounts' && (url === '/accounts' || url.startsWith('/accounts/'));
-    if (!stayOnAccountsChild) {
+    const stayOnCatalogueChild =
+      m === 'catalogue' && (url === '/catalogue' || url.startsWith('/catalogue/'));
+    const stayOnWorkChild = m === 'work' && (url === '/work' || url.startsWith('/work/'));
+    if (!stayOnAccountsChild && !stayOnCatalogueChild && !stayOnWorkChild) {
       void this.router.navigate(['/', m]);
     }
     this.applyModule(m, true);
@@ -1930,41 +1949,249 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  createPracticeServiceItem(): void {
+  practiceCategoryLabel(categoryId: unknown): string {
+    const id = Number(categoryId);
+    if (!Number.isFinite(id)) {
+      return categoryId == null ? '—' : String(categoryId);
+    }
+    const cat = this.practiceCategories.find((c) => Number(c['id']) === id);
+    if (!cat) {
+      return `#${id}`;
+    }
+    const letter = cat['letter'] ? `${cat['letter']} · ` : '';
+    return `${letter}${cat['name'] || cat['code'] || id}`;
+  }
+
+  filteredPracticeServices(): Record<string, unknown>[] {
+    const q = (this.catalogueListQuery || '').trim().toLowerCase();
+    const status = (this.catalogueStatusFilter || '').trim().toUpperCase();
+    const catId = this.catalogueCategoryFilterId;
+    return this.practiceServices.filter((s) => {
+      const active = s['active'] !== false;
+      if (status === 'ALL') {
+        // keep
+      } else if (status === 'ARCHIVED') {
+        if (active) {
+          return false;
+        }
+      } else if (status === 'ACTIVE') {
+        if (!active) {
+          return false;
+        }
+      } else if (!active) {
+        // Default directory hides soft-archived services
+        return false;
+      }
+      if (catId != null && Number(s['categoryId']) !== Number(catId)) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [s['code'], s['name'], s['description'], s['feeFrequency'], s['sacCode'], this.practiceCategoryLabel(s['categoryId'])]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  catalogueStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.practiceServices.length,
+      ACTIVE: 0,
+      ARCHIVED: 0,
+    };
+    for (const s of this.practiceServices) {
+      if (s['active'] === false) {
+        counts['ARCHIVED']++;
+      } else {
+        counts['ACTIVE']++;
+      }
+    }
+    return counts;
+  }
+
+  openCatalogueDirectory(): void {
+    this.archiveConfirmService = null;
+    void this.router.navigate(['/catalogue']);
+  }
+
+  openCatalogueCreate(): void {
+    this.resetPracticeServiceForm();
+    void this.router.navigate(['/catalogue/new']);
+  }
+
+  openCatalogueService(service: Record<string, unknown> | { id: unknown }): void {
+    const id = Number(service?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    void this.router.navigateByUrl(`/catalogue/${id}`);
+  }
+
+  openCatalogueEdit(service: Record<string, unknown>): void {
+    const id = Number(service?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.fillPracticeServiceForm(service);
+    void this.router.navigateByUrl(`/catalogue/${id}/edit`);
+  }
+
+  resetPracticeServiceForm(): void {
+    this.practiceServiceForm = {
+      id: null,
+      categoryId: this.practiceCategories[0] ? (Number(this.practiceCategories[0]['id']) || null) : null,
+      code: '',
+      name: '',
+      description: '',
+      defaultFee: null,
+      feeFrequency: 'YEARLY',
+      sacCode: '',
+      active: true,
+    };
+  }
+
+  fillPracticeServiceForm(service: Record<string, unknown>): void {
+    this.practiceServiceForm = {
+      id: Number(service['id']) || null,
+      categoryId: service['categoryId'] != null ? Number(service['categoryId']) : null,
+      code: String(service['code'] || ''),
+      name: String(service['name'] || ''),
+      description: String(service['description'] || ''),
+      defaultFee: service['defaultFee'] != null ? Number(service['defaultFee']) : null,
+      feeFrequency: String(service['feeFrequency'] || 'YEARLY'),
+      sacCode: String(service['sacCode'] || ''),
+      active: service['active'] !== false,
+    };
+  }
+
+  loadPracticeServiceById(id: number, thenEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open catalogue service';
+      this.uiChange.notify();
+      return;
+    }
+    this.api.getPracticeService(id).subscribe({
+      next: (service) => {
+        this.selectedPracticeService = service;
+        if (thenEdit) {
+          this.fillPracticeServiceForm(service);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.selectedPracticeService = null;
+        this.setError(err, 'Failed to load catalogue service');
+        this.uiChange.notify();
+      },
+    });
+  }
+
+  savePracticeServiceItem(): void {
     const f = this.practiceServiceForm;
     if (f.categoryId == null || !f.code.trim() || !f.name.trim()) {
       this.error = 'Category, code, and name are required';
       return;
     }
     this.busy = true;
-    this.api
-      .createPracticeService({
-        categoryId: f.categoryId,
-        code: f.code.trim(),
-        name: f.name.trim(),
-        description: f.description || undefined,
-        defaultFee: f.defaultFee,
-        feeFrequency: f.feeFrequency,
-      })
-      .subscribe({
-        next: () => {
-          this.busy = false;
-          this.message = 'Service saved';
-          this.practiceServiceForm = {
-            categoryId: f.categoryId,
-            code: '',
-            name: '',
-            description: '',
-            defaultFee: null,
-            feeFrequency: 'YEARLY',
-          };
-          this.loadPracticeCatalogue();
-        },
-        error: (err) => {
-          this.busy = false;
-          this.setError(err, 'Save service failed');
-        },
-      });
+    const body: Record<string, unknown> = {
+      categoryId: f.categoryId,
+      code: f.code.trim(),
+      name: f.name.trim(),
+      description: f.description || undefined,
+      defaultFee: f.defaultFee,
+      feeFrequency: f.feeFrequency,
+      sacCode: f.sacCode || undefined,
+      active: f.active !== false,
+    };
+    const req =
+      f.id != null
+        ? this.api.updatePracticeService(f.id, body)
+        : this.api.createPracticeService(body);
+    req.subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = f.id != null ? 'Service updated' : 'Service saved';
+        this.error = '';
+        this.loadPracticeCatalogue();
+        const id = Number(saved?.['id'] ?? f.id);
+        if (Number.isFinite(id)) {
+          this.selectedPracticeService = saved;
+          void this.router.navigateByUrl(`/catalogue/${id}`);
+        } else {
+          this.openCatalogueDirectory();
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save service failed');
+      },
+    });
+  }
+
+  /** @deprecated Prefer savePracticeServiceItem + dedicated routes; kept for any residual callers. */
+  createPracticeServiceItem(): void {
+    this.savePracticeServiceItem();
+  }
+
+  requestArchivePracticeService(service: Record<string, unknown>): void {
+    this.archiveConfirmService = service;
+    this.uiChange.notify();
+  }
+
+  cancelArchivePracticeService(): void {
+    this.archiveConfirmService = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchivePracticeService(): void {
+    const service = this.archiveConfirmService;
+    const id = Number(service?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeService(id, { active: false }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['name'] || 'Service'} archived`;
+        this.error = '';
+        this.archiveConfirmService = null;
+        this.selectedPracticeService = saved;
+        this.loadPracticeCatalogue();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Archive failed');
+      },
+    });
+  }
+
+  restorePracticeService(service: Record<string, unknown>): void {
+    const id = Number(service?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeService(id, { active: true }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['name'] || 'Service'} restored`;
+        this.error = '';
+        this.selectedPracticeService = saved;
+        this.loadPracticeCatalogue();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Restore failed');
+      },
+    });
   }
 
   deletePracticeServiceItem(id: unknown): void {
@@ -2248,7 +2475,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.api
       .listPracticeAssignments({
         accountId: accountId ?? undefined,
-        status: this.assignmentFilterStatus || undefined,
+        // Directory chips filter client-side; keep server status only for legacy callers that set it.
+        status: accountId != null && this.assignmentFilterStatus ? this.assignmentFilterStatus : undefined,
       })
       .subscribe({
         next: (rows) => {
@@ -2261,13 +2489,183 @@ export class AppComponent implements OnInit, OnDestroy {
       });
   }
 
-  createPracticeAssignment(): void {
+  filteredPracticeAssignments(): Record<string, unknown>[] {
+    const q = (this.workListQuery || '').trim().toLowerCase();
+    const status = (this.workStatusFilter || '').trim().toUpperCase();
+    return this.practiceAssignments.filter((a) => {
+      const st = String(a['status'] || 'OPEN').toUpperCase();
+      if (status === 'ALL') {
+        // keep
+      } else if (status === 'CANCELLED') {
+        if (st !== 'CANCELLED') {
+          return false;
+        }
+      } else if (status) {
+        if (st !== status) {
+          return false;
+        }
+      } else if (st === 'CANCELLED') {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [
+        a['title'],
+        a['periodKey'],
+        a['status'],
+        a['complianceStatus'],
+        this.accountName(a['accountId'] as number),
+        a['assigneeUserId'],
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  workStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.practiceAssignments.length,
+      OPEN: 0,
+      IN_PROGRESS: 0,
+      PENDING_REVIEW: 0,
+      COMPLETED: 0,
+      ON_HOLD: 0,
+      CANCELLED: 0,
+    };
+    for (const a of this.practiceAssignments) {
+      const st = String(a['status'] || 'OPEN').toUpperCase();
+      if (counts[st] != null) {
+        counts[st]++;
+      }
+    }
+    return counts;
+  }
+
+  openWorkDirectory(): void {
+    this.archiveConfirmAssignment = null;
+    void this.router.navigate(['/work']);
+  }
+
+  openWorkCreate(): void {
+    this.resetAssignmentForm();
+    void this.router.navigate(['/work/new']);
+  }
+
+  openWorkAssignment(assignment: Record<string, unknown> | { id: unknown }): void {
+    const id = Number(assignment?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    void this.router.navigateByUrl(`/work/${id}`);
+  }
+
+  openWorkEdit(assignment: Record<string, unknown>): void {
+    const id = Number(assignment?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.fillAssignmentForm(assignment);
+    void this.router.navigateByUrl(`/work/${id}/edit`);
+  }
+
+  resetAssignmentForm(): void {
+    this.assignmentForm = {
+      id: null,
+      title: '',
+      accountId: null,
+      subscriptionId: null,
+      complianceItemId: null,
+      periodKey: '',
+      dueDate: '',
+      assigneeUserId: '',
+      reviewerUserId: '',
+      status: 'OPEN',
+      createDefaultTask: true,
+    };
+  }
+
+  fillAssignmentForm(assignment: Record<string, unknown>): void {
+    this.assignmentForm = {
+      id: Number(assignment['id']) || null,
+      title: String(assignment['title'] || ''),
+      accountId: assignment['accountId'] != null ? Number(assignment['accountId']) : null,
+      subscriptionId: assignment['subscriptionId'] != null ? Number(assignment['subscriptionId']) : null,
+      complianceItemId: assignment['complianceItemId'] != null ? Number(assignment['complianceItemId']) : null,
+      periodKey: String(assignment['periodKey'] || ''),
+      dueDate: String(assignment['dueDate'] || ''),
+      assigneeUserId: String(assignment['assigneeUserId'] || ''),
+      reviewerUserId: String(assignment['reviewerUserId'] || ''),
+      status: String(assignment['status'] || 'OPEN'),
+      createDefaultTask: false,
+    };
+  }
+
+  loadPracticeAssignmentById(id: number, thenEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open assignment';
+      this.uiChange.notify();
+      return;
+    }
+    this.api.getPracticeAssignment(id).subscribe({
+      next: (assignment) => {
+        this.selectedPracticeAssignment = assignment;
+        const tasks = assignment['tasks'];
+        if (Array.isArray(tasks)) {
+          this.practiceTasks = tasks as Record<string, unknown>[];
+        } else {
+          this.loadPracticeTasksForAssignment(id);
+        }
+        if (thenEdit) {
+          this.fillAssignmentForm(assignment);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.selectedPracticeAssignment = null;
+        this.setError(err, 'Failed to load assignment');
+        this.uiChange.notify();
+      },
+    });
+  }
+
+  savePracticeAssignment(): void {
     const f = this.assignmentForm;
     if (f.accountId == null || !f.title.trim()) {
-      this.error = 'Account id and title are required';
+      this.error = 'Client and title are required';
       return;
     }
     this.busy = true;
+    if (f.id != null) {
+      this.api
+        .updatePracticeAssignment(f.id, {
+          title: f.title.trim(),
+          periodKey: f.periodKey || undefined,
+          dueDate: f.dueDate || undefined,
+          assigneeUserId: f.assigneeUserId || undefined,
+          reviewerUserId: f.reviewerUserId || undefined,
+          status: f.status || undefined,
+        })
+        .subscribe({
+          next: (saved) => {
+            this.busy = false;
+            this.message = 'Assignment updated';
+            this.error = '';
+            this.selectedPracticeAssignment = saved;
+            this.loadPracticeAssignments();
+            void this.router.navigateByUrl(`/work/${f.id}`);
+            this.uiChange.notify();
+          },
+          error: (err) => {
+            this.busy = false;
+            this.setError(err, 'Update assignment failed');
+          },
+        });
+      return;
+    }
     this.api
       .createPracticeAssignment({
         title: f.title.trim(),
@@ -2281,20 +2679,65 @@ export class AppComponent implements OnInit, OnDestroy {
         createDefaultTask: f.createDefaultTask,
       })
       .subscribe({
-        next: () => {
+        next: (saved) => {
           this.busy = false;
           this.message = 'Assignment created';
-          this.assignmentForm.title = '';
-          this.assignmentForm.periodKey = '';
-          this.loadPracticeAssignments(f.accountId ?? undefined);
-          this.loadPracticeTasks();
+          this.error = '';
+          this.loadPracticeAssignments();
           this.loadPracticeDashboard();
+          const id = Number(saved?.['id']);
+          if (Number.isFinite(id)) {
+            this.selectedPracticeAssignment = saved;
+            void this.router.navigateByUrl(`/work/${id}`);
+          } else {
+            this.openWorkDirectory();
+          }
+          this.uiChange.notify();
         },
         error: (err) => {
           this.busy = false;
           this.setError(err, 'Create assignment failed');
         },
       });
+  }
+
+  /** @deprecated Prefer savePracticeAssignment + dedicated routes. */
+  createPracticeAssignment(): void {
+    this.savePracticeAssignment();
+  }
+
+  requestArchivePracticeAssignment(assignment: Record<string, unknown>): void {
+    this.archiveConfirmAssignment = assignment;
+    this.uiChange.notify();
+  }
+
+  cancelArchivePracticeAssignment(): void {
+    this.archiveConfirmAssignment = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchivePracticeAssignment(): void {
+    const assignment = this.archiveConfirmAssignment;
+    const id = Number(assignment?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeAssignment(id, { status: 'CANCELLED' }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['title'] || 'Assignment'} archived (CANCELLED)`;
+        this.error = '';
+        this.archiveConfirmAssignment = null;
+        this.selectedPracticeAssignment = saved;
+        this.loadPracticeAssignments();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Archive failed');
+      },
+    });
   }
 
   markPracticeFiled(id: number): void {
@@ -2313,11 +2756,13 @@ export class AppComponent implements OnInit, OnDestroy {
         acknowledgmentRef: acknowledgmentRef.trim(),
       })
       .subscribe({
-        next: () => {
+        next: (saved) => {
           this.busy = false;
           this.message = 'Filing confirmed';
+          this.selectedPracticeAssignment = saved;
           this.loadPracticeAssignments();
           this.loadPracticeDashboard();
+          this.uiChange.notify();
         },
         error: (err) => {
           this.busy = false;

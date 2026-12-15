@@ -1,100 +1,149 @@
-<div class="grid-2">
-  <section class="panel">
-    <h2>Service categories (A–F)</h2>
-    <p class="hint">GST · IT · ROC/MCA · Audit · Accounting · Other — stored in CRM, not hardcoded-only.</p>
-    <div class="row wrap">
-      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">
-        Seed defaults
-      </button>
-      <button type="button" class="btn" (click)="ui.loadPracticeCatalogue()">Refresh</button>
-    </div>
-    <div class="table-wrap" style="margin-top: 0.75rem">
-      <table>
-        <thead>
-          <tr>
-            <th>Letter</th>
-            <th>Code</th>
-            <th>Name</th>
-            <th>Active</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let c of ui.practiceCategories">
-            <td>{{ c['letter'] || '—' }}</td>
-            <td>{{ c['code'] }}</td>
-            <td>{{ c['name'] }}</td>
-            <td>{{ c['active'] ? 'yes' : 'no' }}</td>
-          </tr>
-          <tr *ngIf="!ui.practiceCategories.length">
-            <td colspan="4" class="muted">No categories — seed defaults for this firm.</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
+<header class="page-head">
+  <div>
+    <h2>Catalogue</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Firm service directory — filter, open detail, add or archive services.
+      <span *ngIf="ui.catalogueListQuery.trim()"> · filtered {{ ui.filteredPracticeServices().length }}</span>
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.loadPracticeCatalogue()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.seedPracticeCatalogue()">Seed defaults</button>
+    <button type="button" class="btn primary" (click)="ui.openCatalogueCreate()">Add service</button>
+  </div>
+</header>
 
-  <section class="panel">
-    <h2>Add catalogue service</h2>
-    <form class="form" (ngSubmit)="ui.createPracticeServiceItem()">
-      <label>
-        Category *
-        <select required [(ngModel)]="ui.practiceServiceForm.categoryId" name="svcCat">
-          <option [ngValue]="null" disabled>Pick category</option>
-          <option *ngFor="let c of ui.practiceCategories" [ngValue]="c['id']">
-            {{ c['letter'] ? c['letter'] + ' · ' : '' }}{{ c['code'] }} — {{ c['name'] }}
-          </option>
-        </select>
-      </label>
-      <label>Code * <input required [(ngModel)]="ui.practiceServiceForm.code" name="svcCode" /></label>
-      <label>Name * <input required [(ngModel)]="ui.practiceServiceForm.name" name="svcName" /></label>
-      <label>Description <input [(ngModel)]="ui.practiceServiceForm.description" name="svcDesc" /></label>
-      <div class="row wrap">
-        <label>Default fee <input type="number" [(ngModel)]="ui.practiceServiceForm.defaultFee" name="svcFee" /></label>
-        <label>
-          Frequency
-          <select [(ngModel)]="ui.practiceServiceForm.feeFrequency" name="svcFreq">
-            <option value="ONE_TIME">ONE_TIME</option>
-            <option value="MONTHLY">MONTHLY</option>
-            <option value="QUARTERLY">QUARTERLY</option>
-            <option value="HALF_YEARLY">HALF_YEARLY</option>
-            <option value="YEARLY">YEARLY</option>
-          </select>
-        </label>
-      </div>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Save service</button>
-    </form>
-  </section>
+<div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.catalogueStatusCounts() as counts">
+  <article class="panel compact">
+    <h3>Total</h3>
+    <p>{{ counts['TOTAL'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Active</h3>
+    <p>{{ counts['ACTIVE'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Archived</h3>
+    <p>{{ counts['ARCHIVED'] || 0 }}</p>
+  </article>
 </div>
 
 <section class="panel">
-  <h2>Catalogue services</h2>
+  <div class="row wrap" style="margin-bottom: 0.65rem">
+    <label style="flex: 1; min-width: 14rem">
+      Search
+      <input
+        [(ngModel)]="ui.catalogueListQuery"
+        name="catSearch"
+        placeholder="Code, name, description…"
+        (ngModelChange)="ui.notifyUi()"
+      />
+    </label>
+    <label>
+      Category
+      <select [(ngModel)]="ui.catalogueCategoryFilterId" name="catFilt" (ngModelChange)="ui.notifyUi()">
+        <option [ngValue]="null">All</option>
+        <option *ngFor="let c of ui.practiceCategories" [ngValue]="c['id']">
+          {{ c['letter'] ? c['letter'] + ' · ' : '' }}{{ c['name'] }}
+        </option>
+      </select>
+    </label>
+  </div>
+
+  <div class="lifecycle" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.catalogueStatusFilter === ''" (click)="setStatus('')">
+      Working <span>{{ (ui.catalogueStatusCounts()['TOTAL'] || 0) - (ui.catalogueStatusCounts()['ARCHIVED'] || 0) }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.catalogueStatusFilter === 'ACTIVE'" (click)="setStatus('ACTIVE')">
+      Active <span>{{ ui.catalogueStatusCounts()['ACTIVE'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.catalogueStatusFilter === 'ARCHIVED'"
+      (click)="setStatus('ARCHIVED')"
+    >
+      Archived <span>{{ ui.catalogueStatusCounts()['ARCHIVED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.catalogueStatusFilter === 'ALL'" (click)="setStatus('ALL')">
+      All <span>{{ ui.catalogueStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Id</th>
           <th>Code</th>
           <th>Name</th>
           <th>Category</th>
           <th>Fee</th>
           <th>Frequency</th>
-          <th>Actions</th>
+          <th>Status</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let s of ui.practiceServices">
-          <td>{{ s['id'] }}</td>
-          <td>{{ s['code'] }}</td>
-          <td>{{ s['name'] }}</td>
-          <td>{{ s['categoryId'] }}</td>
-          <td>{{ s['defaultFee'] ?? '—' }}</td>
-          <td>{{ s['feeFrequency'] }}</td>
-          <td>
-            <button type="button" class="btn ghost" (click)="ui.deletePracticeServiceItem(s['id'])">Delete</button>
+        <tr *ngFor="let s of ui.filteredPracticeServices()" class="clickable">
+          <td [routerLink]="['/catalogue', s['id']]">
+            <strong>{{ s['code'] }}</strong>
+          </td>
+          <td [routerLink]="['/catalogue', s['id']]">
+            {{ s['name'] }}
+            <div class="muted" *ngIf="s['description']">{{ s['description'] }}</div>
+          </td>
+          <td class="muted" [routerLink]="['/catalogue', s['id']]">
+            {{ ui.practiceCategoryLabel(s['categoryId']) }}
+          </td>
+          <td [routerLink]="['/catalogue', s['id']]">{{ s['defaultFee'] ?? '—' }}</td>
+          <td class="muted" [routerLink]="['/catalogue', s['id']]">{{ s['feeFrequency'] || '—' }}</td>
+          <td [routerLink]="['/catalogue', s['id']]">
+            <span class="badge" [class.ok]="s['active'] !== false" [class.warn]="s['active'] === false">
+              {{ s['active'] === false ? 'ARCHIVED' : 'ACTIVE' }}
+            </span>
+          </td>
+          <td class="row wrap">
+            <a class="btn ghost" [routerLink]="['/catalogue', s['id']]">Open</a>
+            <a class="btn ghost" [routerLink]="['/catalogue', s['id'], 'edit']" (click)="ui.fillPracticeServiceForm(s)">Edit</a>
           </td>
         </tr>
-        <tr *ngIf="!ui.practiceServices.length">
-          <td colspan="7" class="muted">No services yet — seed or add above.</td>
+        <tr *ngIf="!ui.filteredPracticeServices().length">
+          <td colspan="7" class="muted">No services match — seed defaults or add a service.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <div>
+      <h2 style="margin: 0">Categories (A–F)</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">GST · IT · ROC/MCA · Audit · Accounting · Other</p>
+    </div>
+    <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeCategories()">
+      Seed categories
+    </button>
+  </div>
+  <div class="table-wrap" style="margin-top: 0.65rem">
+    <table>
+      <thead>
+        <tr>
+          <th>Letter</th>
+          <th>Code</th>
+          <th>Name</th>
+          <th>Active</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of ui.practiceCategories">
+          <td>{{ c['letter'] || '—' }}</td>
+          <td>{{ c['code'] }}</td>
+          <td>{{ c['name'] }}</td>
+          <td>{{ c['active'] ? 'yes' : 'no' }}</td>
+        </tr>
+        <tr *ngIf="!ui.practiceCategories.length">
+          <td colspan="4" class="muted">No categories — seed defaults for this firm.</td>
         </tr>
       </tbody>
     </table>

@@ -1,47 +1,88 @@
-<div class="grid-2">
-  <section class="panel">
-    <h2>New assignment</h2>
-    <p class="hint">Link to client + optional subscription / compliance item + period. Creates a default task when checked.</p>
-    <form class="form" (ngSubmit)="ui.createPracticeAssignment()">
-      <label>Title * <input required [(ngModel)]="ui.assignmentForm.title" name="asTitle" /></label>
-      <div class="row wrap">
-        <label>Account id * <input type="number" required [(ngModel)]="ui.assignmentForm.accountId" name="asAcct" /></label>
-        <label>Subscription id <input type="number" [(ngModel)]="ui.assignmentForm.subscriptionId" name="asSub" /></label>
-      </div>
-      <div class="row wrap">
-        <label>Compliance item id <input type="number" [(ngModel)]="ui.assignmentForm.complianceItemId" name="asComp" /></label>
-        <label>Period key <input [(ngModel)]="ui.assignmentForm.periodKey" name="asPeriod" placeholder="2026-12" /></label>
-      </div>
-      <div class="row wrap">
-        <label>Due <input type="date" [(ngModel)]="ui.assignmentForm.dueDate" name="asDue" /></label>
-        <label>Assignee <input [(ngModel)]="ui.assignmentForm.assigneeUserId" name="asAssignee" /></label>
-        <label>Reviewer <input [(ngModel)]="ui.assignmentForm.reviewerUserId" name="asReviewer" /></label>
-      </div>
-      <label class="row">
-        <input type="checkbox" [(ngModel)]="ui.assignmentForm.createDefaultTask" name="asTask" /> Create default task
-      </label>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Create assignment</button>
-    </form>
-  </section>
+<header class="page-head">
+  <div>
+    <h2>Work</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Assignment directory — filter, open detail, create period work.
+      <span *ngIf="ui.workListQuery.trim()"> · filtered {{ ui.filteredPracticeAssignments().length }}</span>
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.loadPracticeAssignments()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.generatePracticeRecurring()">
+      Generate period work
+    </button>
+    <button type="button" class="btn primary" (click)="ui.openWorkCreate()">Add assignment</button>
+  </div>
+</header>
 
-  <section class="panel">
-    <div class="row between wrap">
-      <h2>Assignments</h2>
-      <div class="row wrap">
-        <select [(ngModel)]="ui.assignmentFilterStatus" name="asStatus" (ngModelChange)="ui.loadPracticeAssignments()">
-          <option value="">All statuses</option>
-          <option *ngFor="let s of ui.practiceAssignmentStatuses" [ngValue]="s">{{ s }}</option>
-        </select>
-        <button type="button" class="btn" (click)="ui.loadPracticeAssignments()">Refresh</button>
-        <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.generatePracticeRecurring()">
-          Generate period work
-        </button>
-      </div>
-    </div>
-    <table class="data">
+<div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.workStatusCounts() as counts">
+  <article class="panel compact">
+    <h3>Total</h3>
+    <p>{{ counts['TOTAL'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Open · In progress</h3>
+    <p class="muted">{{ counts['OPEN'] || 0 }} · {{ counts['IN_PROGRESS'] || 0 }}</p>
+  </article>
+  <article class="panel compact">
+    <h3>Completed · Cancelled</h3>
+    <p class="muted">{{ counts['COMPLETED'] || 0 }} · {{ counts['CANCELLED'] || 0 }}</p>
+  </article>
+</div>
+
+<section class="panel">
+  <div class="row wrap" style="margin-bottom: 0.65rem">
+    <label style="flex: 1; min-width: 14rem">
+      Search
+      <input
+        [(ngModel)]="ui.workListQuery"
+        name="workSearch"
+        placeholder="Title, period, client…"
+        (ngModelChange)="ui.notifyUi()"
+      />
+    </label>
+  </div>
+
+  <div class="lifecycle" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.workStatusFilter === ''" (click)="setStatus('')">
+      Working <span>{{ (ui.workStatusCounts()['TOTAL'] || 0) - (ui.workStatusCounts()['CANCELLED'] || 0) }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.workStatusFilter === 'OPEN'" (click)="setStatus('OPEN')">
+      Open <span>{{ ui.workStatusCounts()['OPEN'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.workStatusFilter === 'IN_PROGRESS'"
+      (click)="setStatus('IN_PROGRESS')"
+    >
+      In progress <span>{{ ui.workStatusCounts()['IN_PROGRESS'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.workStatusFilter === 'COMPLETED'"
+      (click)="setStatus('COMPLETED')"
+    >
+      Completed <span>{{ ui.workStatusCounts()['COMPLETED'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.workStatusFilter === 'CANCELLED'"
+      (click)="setStatus('CANCELLED')"
+    >
+      Cancelled <span>{{ ui.workStatusCounts()['CANCELLED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.workStatusFilter === 'ALL'" (click)="setStatus('ALL')">
+      All <span>{{ ui.workStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
       <thead>
         <tr>
-          <th>Id</th>
           <th>Title</th>
           <th>Client</th>
           <th>Period</th>
@@ -52,85 +93,32 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let a of ui.practiceAssignments">
-          <td>{{ a['id'] }}</td>
-          <td>{{ a['title'] }}</td>
-          <td>{{ a['accountId'] }}</td>
-          <td>{{ a['periodKey'] }}</td>
-          <td>{{ a['dueDate'] || '—' }}</td>
-          <td>{{ a['status'] }}</td>
-          <td>{{ a['complianceStatus'] || '—' }}</td>
-          <td class="row wrap">
-            <button type="button" class="btn ghost" (click)="ui.loadPracticeTasksForAssignment($any(a['id']))">
-              Tasks
-            </button>
-            <button
-              type="button"
-              class="btn ghost"
-              *ngIf="a['complianceStatus'] && a['complianceStatus'] !== 'FILED'"
-              (click)="ui.markPracticeFiled($any(a['id']))"
+        <tr *ngFor="let a of ui.filteredPracticeAssignments()" class="clickable">
+          <td [routerLink]="['/work', a['id']]">
+            <strong>{{ a['title'] }}</strong>
+          </td>
+          <td [routerLink]="['/work', a['id']]">{{ ui.accountName($any(a['accountId'])) }}</td>
+          <td class="muted" [routerLink]="['/work', a['id']]">{{ a['periodKey'] || '—' }}</td>
+          <td [routerLink]="['/work', a['id']]">{{ a['dueDate'] || '—' }}</td>
+          <td [routerLink]="['/work', a['id']]">
+            <span
+              class="badge"
+              [class.ok]="a['status'] === 'COMPLETED'"
+              [class.warn]="a['status'] === 'ON_HOLD' || a['status'] === 'CANCELLED'"
             >
-              Mark filed
-            </button>
+              {{ a['status'] || '—' }}
+            </span>
+          </td>
+          <td class="muted" [routerLink]="['/work', a['id']]">{{ a['complianceStatus'] || '—' }}</td>
+          <td class="row wrap">
+            <a class="btn ghost" [routerLink]="['/work', a['id']]">Open</a>
+            <a class="btn ghost" [routerLink]="['/work', a['id'], 'edit']" (click)="ui.fillAssignmentForm(a)">Edit</a>
           </td>
         </tr>
-        <tr *ngIf="!ui.practiceAssignments.length">
-          <td colspan="8" class="muted">No assignments yet.</td>
+        <tr *ngIf="!ui.filteredPracticeAssignments().length">
+          <td colspan="7" class="muted">No assignments match — create one or generate period work.</td>
         </tr>
       </tbody>
     </table>
-  </section>
-</div>
-
-<section class="panel" style="margin-top: 0.75rem">
-  <div class="row between wrap">
-    <h2>Tasks</h2>
-    <div class="row wrap">
-      <select [(ngModel)]="ui.taskFilterStatus" name="tkStatus" (ngModelChange)="ui.loadPracticeTasks()">
-        <option value="">All statuses</option>
-        <option *ngFor="let s of ui.practiceTaskStatuses" [ngValue]="s">{{ s }}</option>
-      </select>
-      <button type="button" class="btn" (click)="ui.loadPracticeTasks()">Refresh</button>
-    </div>
   </div>
-  <table class="data">
-    <thead>
-      <tr>
-        <th>Id</th>
-        <th>Assignment</th>
-        <th>Title</th>
-        <th>Status</th>
-        <th>Assignee</th>
-        <th>Due</th>
-        <th>Time (min)</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let t of ui.practiceTasks">
-        <td>{{ t['id'] }}</td>
-        <td>{{ t['assignmentId'] }}</td>
-        <td>{{ t['title'] }}</td>
-        <td>
-          <select
-            [ngModel]="t['status']"
-            (ngModelChange)="ui.updatePracticeTaskStatus($any(t['id']), $event)"
-            name="tkSt{{ t['id'] }}"
-          >
-            <option *ngFor="let s of ui.practiceTaskStatuses" [ngValue]="s">{{ s }}</option>
-          </select>
-        </td>
-        <td>{{ t['assigneeUserId'] || '—' }}</td>
-        <td>{{ t['dueDate'] || '—' }}</td>
-        <td>{{ t['timeMinutes'] || 0 }}</td>
-        <td class="row wrap">
-          <button type="button" class="btn ghost" (click)="ui.logPracticeTaskTime($any(t['id']))">+15m</button>
-          <button type="button" class="btn ghost" (click)="ui.addPracticeTaskComment($any(t['id']))">Comment</button>
-        </td>
-      </tr>
-      <tr *ngIf="!ui.practiceTasks.length">
-        <td colspan="8" class="muted">No practice tasks yet.</td>
-      </tr>
-    </tbody>
-  </table>
 </section>

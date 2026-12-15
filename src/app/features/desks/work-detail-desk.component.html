@@ -1,0 +1,125 @@
+<ng-container *ngIf="ui.selectedPracticeAssignment as asg; else loadingAssignment">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Assignment</p>
+      <h2>{{ asg['title'] }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        #{{ asg['id'] }} · {{ ui.accountName($any(asg['accountId'])) }} · {{ asg['periodKey'] || 'no period' }} ·
+        <span
+          class="badge"
+          [class.ok]="asg['status'] === 'COMPLETED'"
+          [class.warn]="asg['status'] === 'ON_HOLD' || asg['status'] === 'CANCELLED'"
+        >
+          {{ asg['status'] || 'OPEN' }}
+        </span>
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openWorkDirectory()">Back to directory</button>
+      <button type="button" class="btn" (click)="ui.openWorkEdit(asg)">Edit</button>
+      <button
+        type="button"
+        class="btn ghost"
+        *ngIf="asg['complianceStatus'] && asg['complianceStatus'] !== 'FILED'"
+        (click)="ui.markPracticeFiled($any(asg['id']))"
+      >
+        Mark filed
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="asg['status'] !== 'CANCELLED'"
+        (click)="ui.requestArchivePracticeAssignment(asg)"
+      >
+        Archive
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmAssignment?.['id'] === asg['id']">
+    <h3>Archive {{ asg['title'] }}?</h3>
+    <p class="hint">
+      Soft archive sets status to <strong>CANCELLED</strong>. The assignment stays in the database and appears under the
+      Cancelled filter. No hard delete.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchivePracticeAssignment()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchivePracticeAssignment()">Cancel</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="form-section">
+      <h3>Overview</h3>
+      <div class="row wrap">
+        <label>Client <input [ngModel]="ui.accountName($any(asg['accountId']))" name="wAcct" readonly /></label>
+        <label>Due <input [ngModel]="asg['dueDate'] || '—'" name="wDue" readonly /></label>
+        <label>Compliance <input [ngModel]="asg['complianceStatus'] || '—'" name="wComp" readonly /></label>
+      </div>
+      <div class="row wrap">
+        <label>Assignee <input [ngModel]="asg['assigneeUserId'] || '—'" name="wAsg" readonly /></label>
+        <label>Reviewer <input [ngModel]="asg['reviewerUserId'] || '—'" name="wRev" readonly /></label>
+        <label>Subscription <input [ngModel]="asg['subscriptionId'] || '—'" name="wSub" readonly /></label>
+      </div>
+      <label *ngIf="asg['notes']">Notes <input [ngModel]="asg['notes']" name="wNotes" readonly /></label>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top: 0.75rem">
+    <div class="row between wrap">
+      <h2 style="margin: 0">Tasks</h2>
+      <button type="button" class="btn" (click)="ui.loadPracticeTasksForAssignment($any(asg['id']))">Refresh tasks</button>
+    </div>
+    <div class="table-wrap" style="margin-top: 0.65rem">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Status</th>
+            <th>Assignee</th>
+            <th>Due</th>
+            <th>Time (min)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let t of ui.practiceTasks">
+            <td>{{ t['title'] }}</td>
+            <td>
+              <select
+                [ngModel]="t['status']"
+                (ngModelChange)="ui.updatePracticeTaskStatus($any(t['id']), $event)"
+                name="tkSt{{ t['id'] }}"
+              >
+                <option *ngFor="let s of ui.practiceTaskStatuses" [ngValue]="s">{{ s }}</option>
+              </select>
+            </td>
+            <td>{{ t['assigneeUserId'] || '—' }}</td>
+            <td>{{ t['dueDate'] || '—' }}</td>
+            <td>{{ t['timeMinutes'] || 0 }}</td>
+            <td class="row wrap">
+              <button type="button" class="btn ghost" (click)="ui.logPracticeTaskTime($any(t['id']))">+15m</button>
+              <button type="button" class="btn ghost" (click)="ui.addPracticeTaskComment($any(t['id']))">Comment</button>
+            </td>
+          </tr>
+          <tr *ngIf="!ui.practiceTasks.length">
+            <td colspan="6" class="muted">No tasks for this assignment.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</ng-container>
+
+<ng-template #loadingAssignment>
+  <header class="page-head">
+    <div>
+      <p class="section-label">Assignment</p>
+      <h2>Loading…</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">Fetching assignment detail.</p>
+    </div>
+    <button type="button" class="btn" (click)="ui.openWorkDirectory()">Back to directory</button>
+  </header>
+</ng-template>

@@ -21,4 +21,19 @@ export class WorkDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'work');
   }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.ui.archiveConfirmAssignment = null;
+    this.ui.selectedPracticeAssignment = null;
+    if (!this.ui.accounts.length) {
+      this.ui.loadAccounts();
+    }
+    this.ui.loadPracticeAssignments();
+  }
+
+  setStatus(status: string): void {
+    this.ui.workStatusFilter = status;
+    this.ui.notifyUi();
+  }
 }

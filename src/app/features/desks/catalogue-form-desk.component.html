@@ -1,0 +1,67 @@
+<header class="page-head">
+  <div>
+    <p class="section-label">Catalogue</p>
+    <h2>{{ isEdit ? 'Edit service' : 'Add service' }}</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      {{ isEdit ? 'Update catalogue fields, then save.' : 'Add a firm service under a category A–F.' }}
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.openCatalogueDirectory()">Cancel</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="isEdit && ui.practiceServiceForm.id"
+      (click)="ui.openCatalogueService({ id: ui.practiceServiceForm.id })"
+    >
+      View
+    </button>
+  </div>
+</header>
+
+<section class="panel">
+  <form class="form" (ngSubmit)="ui.savePracticeServiceItem()">
+    <div class="form-section">
+      <h3>Identity</h3>
+      <label>
+        Category *
+        <select required [(ngModel)]="ui.practiceServiceForm.categoryId" name="svcCat">
+          <option [ngValue]="null" disabled>Pick category</option>
+          <option *ngFor="let c of ui.practiceCategories" [ngValue]="c['id']">
+            {{ c['letter'] ? c['letter'] + ' · ' : '' }}{{ c['code'] }} — {{ c['name'] }}
+          </option>
+        </select>
+      </label>
+      <div class="row wrap">
+        <label>Code * <input required [(ngModel)]="ui.practiceServiceForm.code" name="svcCode" [readonly]="isEdit" /></label>
+        <label>Name * <input required [(ngModel)]="ui.practiceServiceForm.name" name="svcName" /></label>
+      </div>
+      <label>Description <input [(ngModel)]="ui.practiceServiceForm.description" name="svcDesc" /></label>
+    </div>
+
+    <div class="form-section">
+      <h3>Fee</h3>
+      <div class="row wrap">
+        <label>Default fee <input type="number" [(ngModel)]="ui.practiceServiceForm.defaultFee" name="svcFee" /></label>
+        <label>
+          Frequency
+          <select [(ngModel)]="ui.practiceServiceForm.feeFrequency" name="svcFreq">
+            <option value="ONE_TIME">ONE_TIME</option>
+            <option value="MONTHLY">MONTHLY</option>
+            <option value="QUARTERLY">QUARTERLY</option>
+            <option value="HALF_YEARLY">HALF_YEARLY</option>
+            <option value="YEARLY">YEARLY</option>
+          </select>
+        </label>
+        <label>SAC code <input [(ngModel)]="ui.practiceServiceForm.sacCode" name="svcSac" placeholder="998221" /></label>
+      </div>
+    </div>
+
+    <div class="row wrap" style="margin-top: 0.75rem">
+      <button type="submit" class="btn primary" [disabled]="ui.busy">
+        {{ isEdit ? 'Save changes' : 'Save service' }}
+      </button>
+      <button type="button" class="btn" (click)="ui.openCatalogueDirectory()">Cancel</button>
+    </div>
+  </form>
+</section>
