@@ -1,11 +1,21 @@
-<div class="row wrap" style="margin-bottom: 0.75rem">
-  <button type="button" class="btn" (click)="ui.loadPracticeFinanceDesk()">Refresh</button>
-  <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.seedPracticeTaxRates()">Seed SAC rates</button>
-  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeExpenseCategories()">
-    Seed expense categories
-  </button>
-  <span class="muted">Tax engine: CRM effective-dated SAC rates (gst-service stays for retail via gateway)</span>
-</div>
+<header class="page-head">
+  <div>
+    <h2>Finance</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Invoices list-first — filter, open, issue, pay, or archive cancelled drafts.
+      <span *ngIf="ui.financeListQuery.trim()"> · filtered {{ ui.filteredPracticeInvoices().length }}</span>
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.loadPracticeFinanceDesk()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.seedPracticeTaxRates()">Seed SAC rates</button>
+    <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.seedPracticeExpenseCategories()">
+      Seed expense categories
+    </button>
+    <button type="button" class="btn" (click)="ui.openExpenseCreate()">Add expense</button>
+    <button type="button" class="btn primary" (click)="ui.openFinanceCreate()">New invoice</button>
+  </div>
+</header>
 
 <div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.practiceReceivablesSummary as rx">
   <article class="panel compact">
@@ -27,82 +37,45 @@
   </article>
 </div>
 
-<div class="grid-2">
-  <section class="panel">
-    <h2>New invoice</h2>
-    <p class="hint">Lines: retainership / assignment / hourly. Totals are server-validated (client amounts ignored).</p>
-    <form class="form" (ngSubmit)="ui.createPracticeInvoice()">
-      <div class="row wrap">
-        <label>
-          Client *
-          <select required [(ngModel)]="ui.invoiceForm.accountId" name="invAcct">
-            <option [ngValue]="null">Select client</option>
-            <option *ngFor="let a of ui.accounts" [ngValue]="a.id">
-              {{ a.name }} · {{ a.entityType || 'OTHER' }} · #{{ a.id }}
-            </option>
-          </select>
-        </label>
-        <label>Invoice date <input type="date" [(ngModel)]="ui.invoiceForm.invoiceDate" name="invDate" /></label>
-        <label>Due date <input type="date" [(ngModel)]="ui.invoiceForm.dueDate" name="invDue" /></label>
-      </div>
-      <div class="row wrap">
-        <label>
-          Line type
-          <select [(ngModel)]="ui.invoiceForm.lineType" name="invType">
-            <option value="RETAINERSHIP">RETAINERSHIP</option>
-            <option value="ASSIGNMENT">ASSIGNMENT</option>
-            <option value="HOURLY">HOURLY</option>
-            <option value="OTHER">OTHER</option>
-          </select>
-        </label>
-        <label>Description <input required [(ngModel)]="ui.invoiceForm.description" name="invDesc" /></label>
-        <label
-          >SAC code
-          <input [(ngModel)]="ui.invoiceForm.sacCode" name="invSac" placeholder="998221" title="GST SAC — not client id"
-        /></label>
-        <label>Qty / hours <input type="number" step="0.01" [(ngModel)]="ui.invoiceForm.quantity" name="invQty" /></label>
-        <label>Unit rate <input type="number" step="0.01" [(ngModel)]="ui.invoiceForm.unitRate" name="invRate" /></label>
-      </div>
-      <label>Notes <input [(ngModel)]="ui.invoiceForm.notes" name="invNotes" /></label>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Save draft</button>
-    </form>
-  </section>
-
-  <section class="panel">
-    <h2>Record expense</h2>
-    <form class="form" (ngSubmit)="ui.createPracticeExpense()">
-      <label>
-        Category
-        <select [(ngModel)]="ui.expenseForm.categoryId" name="exCat">
-          <option [ngValue]="null">Optional</option>
-          <option *ngFor="let c of ui.practiceExpenseCategories" [ngValue]="c['id']">
-            {{ c['code'] }} — {{ c['name'] }}
-          </option>
-        </select>
-      </label>
-      <div class="row wrap">
-        <label>Date <input type="date" [(ngModel)]="ui.expenseForm.expenseDate" name="exDate" /></label>
-        <label>Amount * <input type="number" step="0.01" required [(ngModel)]="ui.expenseForm.amount" name="exAmt" /></label>
-      </div>
-      <label>Description * <input required [(ngModel)]="ui.expenseForm.description" name="exDesc" /></label>
-      <label>Vendor (optional) <input [(ngModel)]="ui.expenseForm.vendorName" name="exVendor" /></label>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Save expense</button>
-    </form>
-  </section>
-</div>
-
 <section class="panel">
-  <h2>Invoices</h2>
-  <div class="row wrap" style="margin-bottom: 0.5rem">
-    <select [(ngModel)]="ui.invoiceFilterStatus" name="invStatus" (ngModelChange)="ui.loadPracticeInvoices()">
-      <option value="">All statuses</option>
-      <option value="DRAFT">DRAFT</option>
-      <option value="ISSUED">ISSUED</option>
-      <option value="PARTIAL">PARTIAL</option>
-      <option value="PAID">PAID</option>
-      <option value="CANCELLED">CANCELLED</option>
-    </select>
+  <div class="row wrap" style="margin-bottom: 0.65rem">
+    <label style="flex: 1; min-width: 14rem">
+      Search
+      <input
+        [(ngModel)]="ui.financeListQuery"
+        name="finSearch"
+        placeholder="Number, client, notes…"
+        (ngModelChange)="ui.notifyUi()"
+      />
+    </label>
   </div>
+
+  <div class="lifecycle" style="margin-bottom: 0.75rem">
+    <button type="button" class="chip" [class.active]="ui.financeStatusFilter === ''" (click)="setStatus('')">
+      Working <span>{{ (ui.financeStatusCounts()['TOTAL'] || 0) - (ui.financeStatusCounts()['CANCELLED'] || 0) }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.financeStatusFilter === 'DRAFT'" (click)="setStatus('DRAFT')">
+      Draft <span>{{ ui.financeStatusCounts()['DRAFT'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.financeStatusFilter === 'ISSUED'" (click)="setStatus('ISSUED')">
+      Issued <span>{{ ui.financeStatusCounts()['ISSUED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.financeStatusFilter === 'PAID'" (click)="setStatus('PAID')">
+      Paid <span>{{ ui.financeStatusCounts()['PAID'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.financeStatusFilter === 'CANCELLED'"
+      (click)="setStatus('CANCELLED')"
+    >
+      Cancelled <span>{{ ui.financeStatusCounts()['CANCELLED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.financeStatusFilter === 'ALL'" (click)="setStatus('ALL')">
+      All <span>{{ ui.financeStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
   <div class="table-wrap">
     <table>
       <thead>
@@ -113,74 +86,55 @@
           <th>Total</th>
           <th>Paid</th>
           <th>Due</th>
-          <th>Actions</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let inv of ui.practiceInvoices">
-          <td>{{ inv['invoiceNumber'] }}</td>
-          <td>{{ ui.accountName($any(inv)['accountId']) }}</td>
-          <td><span class="badge">{{ inv['status'] }}</span></td>
-          <td>₹ {{ inv['totalAmount'] }}</td>
-          <td>₹ {{ inv['paidAmount'] }}</td>
-          <td>₹ {{ inv['outstandingAmount'] }}</td>
+        <tr *ngFor="let inv of ui.filteredPracticeInvoices()" class="clickable">
+          <td [routerLink]="['/finance', inv['id']]">
+            <strong>{{ inv['invoiceNumber'] }}</strong>
+          </td>
+          <td [routerLink]="['/finance', inv['id']]">{{ ui.accountName($any(inv)['accountId']) }}</td>
+          <td [routerLink]="['/finance', inv['id']]">
+            <span
+              class="badge"
+              [class.ok]="inv['status'] === 'PAID' || inv['status'] === 'ISSUED'"
+              [class.warn]="inv['status'] === 'CANCELLED' || inv['status'] === 'PARTIAL'"
+            >
+              {{ inv['status'] }}
+            </span>
+          </td>
+          <td [routerLink]="['/finance', inv['id']]">₹ {{ inv['totalAmount'] }}</td>
+          <td [routerLink]="['/finance', inv['id']]">₹ {{ inv['paidAmount'] }}</td>
+          <td [routerLink]="['/finance', inv['id']]">₹ {{ inv['outstandingAmount'] }}</td>
           <td class="row wrap">
-            <button type="button" class="btn" *ngIf="inv['status'] === 'DRAFT'" (click)="ui.issuePracticeInvoice(inv['id'])">
-              Issue
-            </button>
-            <button
-              type="button"
-              class="btn"
-              *ngIf="inv['status'] === 'ISSUED' || inv['status'] === 'PARTIAL'"
-              (click)="ui.promptPracticePayment(inv)"
-            >
-              Pay
-            </button>
-            <button
-              type="button"
+            <a class="btn ghost" [routerLink]="['/finance', inv['id']]">Open</a>
+            <a
               class="btn ghost"
-              *ngIf="inv['status'] === 'ISSUED' || inv['status'] === 'PARTIAL' || inv['status'] === 'PAID'"
-              (click)="ui.promptPracticeCreditNote(inv)"
+              *ngIf="inv['status'] === 'DRAFT'"
+              [routerLink]="['/finance', inv['id'], 'edit']"
+              (click)="ui.fillInvoiceForm(inv)"
+              >Edit</a
             >
-              Credit
-            </button>
-            <button
-              type="button"
-              class="btn ghost"
-              [disabled]="ui.busy"
-              (click)="ui.openPracticeInvoicePrint(inv['id'], inv['invoiceNumber'])"
-            >
-              Print
-            </button>
-            <button
-              type="button"
-              class="btn ghost"
-              [disabled]="ui.busy"
-              (click)="ui.openPracticeInvoicePdf(inv['id'], inv['invoiceNumber'])"
-            >
-              PDF
-            </button>
-            <button
-              type="button"
-              class="btn ghost"
-              *ngIf="inv['status'] !== 'CANCELLED' && inv['status'] !== 'PAID'"
-              (click)="ui.cancelPracticeInvoice(inv['id'])"
-            >
-              Cancel
-            </button>
           </td>
         </tr>
-        <tr *ngIf="!ui.practiceInvoices.length">
-          <td colspan="7" class="muted">No invoices yet.</td>
+        <tr *ngIf="!ui.filteredPracticeInvoices().length">
+          <td colspan="7" class="muted">No invoices — create a draft.</td>
         </tr>
       </tbody>
     </table>
   </div>
 </section>
 
-<section class="panel">
-  <h2>Expenses</h2>
-  <ul class="member-list">
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <div>
+      <h2 style="margin: 0">Expenses</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">Secondary ledger — record via Add expense.</p>
+    </div>
+    <button type="button" class="btn ghost" (click)="ui.openExpenseCreate()">Add expense</button>
+  </div>
+  <ul class="member-list" style="margin-top: 0.65rem">
     <li *ngFor="let e of ui.practiceExpenses">
       <strong>₹ {{ e['amount'] }}</strong>
       <span>{{ e['description'] }}</span>

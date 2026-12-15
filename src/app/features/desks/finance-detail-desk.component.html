@@ -1,0 +1,135 @@
+<ng-container *ngIf="ui.selectedPracticeInvoice as inv; else loadingInvoice">
+  <header class="page-head">
+    <div>
+      <p class="section-label">Invoice</p>
+      <h2>{{ inv['invoiceNumber'] }}</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        {{ ui.accountName($any(inv)['accountId']) }} ·
+        <span
+          class="badge"
+          [class.ok]="inv['status'] === 'PAID' || inv['status'] === 'ISSUED'"
+          [class.warn]="inv['status'] === 'CANCELLED' || inv['status'] === 'PARTIAL'"
+        >
+          {{ inv['status'] }}
+        </span>
+        · ₹ {{ inv['totalAmount'] }}
+      </p>
+    </div>
+    <div class="row wrap">
+      <button type="button" class="btn" (click)="ui.openFinanceDirectory()">Back to directory</button>
+      <button type="button" class="btn" *ngIf="inv['status'] === 'DRAFT'" (click)="ui.openFinanceEdit(inv)">Edit</button>
+      <button type="button" class="btn" *ngIf="inv['status'] === 'DRAFT'" (click)="ui.issuePracticeInvoice(inv['id'])">
+        Issue
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="inv['status'] === 'ISSUED' || inv['status'] === 'PARTIAL'"
+        (click)="ui.promptPracticePayment(inv)"
+      >
+        Pay
+      </button>
+      <button
+        type="button"
+        class="btn ghost"
+        *ngIf="inv['status'] === 'ISSUED' || inv['status'] === 'PARTIAL' || inv['status'] === 'PAID'"
+        (click)="ui.promptPracticeCreditNote(inv)"
+      >
+        Credit
+      </button>
+      <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.openPracticeInvoicePrint(inv['id'], inv['invoiceNumber'])">
+        Print
+      </button>
+      <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.openPracticeInvoicePdf(inv['id'], inv['invoiceNumber'])">
+        PDF
+      </button>
+      <button
+        type="button"
+        class="btn"
+        *ngIf="inv['status'] !== 'CANCELLED' && inv['status'] !== 'PAID'"
+        (click)="ui.requestArchivePracticeInvoice(inv)"
+      >
+        Archive
+      </button>
+    </div>
+  </header>
+
+  <section class="panel confirm-panel" *ngIf="ui.archiveConfirmInvoice?.['id'] === inv['id']">
+    <h3>Archive {{ inv['invoiceNumber'] }}?</h3>
+    <p class="hint">
+      Soft archive cancels the invoice (<strong>CANCELLED</strong>). It stays in the database and appears under the
+      Cancelled filter. Paid invoices cannot be cancelled — use a credit note.
+    </p>
+    <div class="row wrap">
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.confirmArchivePracticeInvoice()">
+        Confirm archive
+      </button>
+      <button type="button" class="btn" (click)="ui.cancelArchivePracticeInvoice()">Cancel</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="form-section">
+      <h3>Overview</h3>
+      <div class="row wrap">
+        <label>Client <input [ngModel]="ui.accountName($any(inv)['accountId'])" name="fAcct" readonly /></label>
+        <label>Invoice date <input [ngModel]="inv['invoiceDate'] || '—'" name="fDate" readonly /></label>
+        <label>Due date <input [ngModel]="inv['dueDate'] || '—'" name="fDue" readonly /></label>
+      </div>
+      <div class="row wrap">
+        <label>Taxable <input [ngModel]="inv['taxableAmount'] ?? '—'" name="fTax" readonly /></label>
+        <label
+          >GST
+          <input
+            [ngModel]="($any(inv)['cgstAmount'] || 0) + ($any(inv)['sgstAmount'] || 0) + ($any(inv)['igstAmount'] || 0)"
+            name="fGst"
+            readonly
+        /></label>
+        <label>Outstanding <input [ngModel]="inv['outstandingAmount'] ?? '—'" name="fOut" readonly /></label>
+      </div>
+      <label *ngIf="inv['notes']">Notes <input [ngModel]="inv['notes']" name="fNotes" readonly /></label>
+      <label *ngIf="inv['cancelReason']">Cancel reason <input [ngModel]="inv['cancelReason']" name="fCancel" readonly /></label>
+    </div>
+
+    <div class="form-section" *ngIf="$any(inv)['lines'] as lines">
+      <h3>Lines</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Type</th>
+              <th>Description</th>
+              <th>Qty</th>
+              <th>Rate</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let line of lines">
+              <td>{{ line['lineNo'] }}</td>
+              <td class="muted">{{ line['lineType'] }}</td>
+              <td>{{ line['description'] }}</td>
+              <td>{{ line['quantity'] }}</td>
+              <td>₹ {{ line['unitRate'] }}</td>
+              <td>₹ {{ line['lineTotal'] }}</td>
+            </tr>
+            <tr *ngIf="!lines.length">
+              <td colspan="6" class="muted">No lines.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</ng-container>
+
+<ng-template #loadingInvoice>
+  <header class="page-head">
+    <div>
+      <p class="section-label">Invoice</p>
+      <h2>Loading…</h2>
+    </div>
+    <button type="button" class="btn" (click)="ui.openFinanceDirectory()">Back to directory</button>
+  </header>
+</ng-template>

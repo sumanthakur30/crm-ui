@@ -364,7 +364,13 @@ export class AppComponent implements OnInit, OnDestroy {
     'ACCOUNTANT',
     'OTHER',
   ];
+  /** MIS employee directory chips: '' = working (hides archived), ACTIVE, ARCHIVED, ALL. */
+  misEmployeeListQuery = '';
+  misEmployeeStatusFilter = '';
+  selectedPracticeEmployee: Record<string, unknown> | null = null;
+  archiveConfirmEmployee: Record<string, unknown> | null = null;
   employeeForm = {
+    id: null as number | null,
     displayName: '',
     userId: '',
     email: '',
@@ -382,8 +388,15 @@ export class AppComponent implements OnInit, OnDestroy {
     billable: true,
     description: '',
   };
+  /** @deprecated Prefer financeStatusFilter + client-side chips. */
   invoiceFilterStatus = '';
+  /** Finance invoice directory chips: '' = working (hides CANCELLED), DRAFT, ISSUED, PAID, CANCELLED, ALL. */
+  financeListQuery = '';
+  financeStatusFilter = '';
+  selectedPracticeInvoice: Record<string, unknown> | null = null;
+  archiveConfirmInvoice: Record<string, unknown> | null = null;
   invoiceForm = {
+    id: null as number | null,
     accountId: null as number | null,
     invoiceDate: '',
     dueDate: '',
@@ -978,7 +991,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.error = this.upgradeHint(m);
       return;
     }
-    // Do not strip child routes when already under accounts / catalogue / work / compliance / documents.
+    // Do not strip child routes when already under accounts / catalogue / work / compliance / documents / finance / mis.
     const url = this.router.url.split('?')[0];
     const stayOnAccountsChild =
       m === 'accounts' && (url === '/accounts' || url.startsWith('/accounts/'));
@@ -989,12 +1002,17 @@ export class AppComponent implements OnInit, OnDestroy {
       m === 'compliance' && (url === '/compliance' || url.startsWith('/compliance/'));
     const stayOnDocumentsChild =
       m === 'documents' && (url === '/documents' || url.startsWith('/documents/'));
+    const stayOnFinanceChild =
+      m === 'finance' && (url === '/finance' || url.startsWith('/finance/'));
+    const stayOnMisChild = m === 'mis' && (url === '/mis' || url.startsWith('/mis/'));
     if (
       !stayOnAccountsChild &&
       !stayOnCatalogueChild &&
       !stayOnWorkChild &&
       !stayOnComplianceChild &&
-      !stayOnDocumentsChild
+      !stayOnDocumentsChild &&
+      !stayOnFinanceChild &&
+      !stayOnMisChild
     ) {
       void this.router.navigate(['/', m]);
     }
@@ -4063,13 +4081,259 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadPracticeEmployees(): void {
-    this.api.listPracticeEmployees(undefined, this.clientBranchFilterId ?? undefined).subscribe({
+    // activeOnly=false so ARCHIVED chip can include soft-archived staff
+    this.api.listPracticeEmployees(false, this.clientBranchFilterId ?? undefined).subscribe({
       next: (rows) => {
         this.practiceEmployees = rows || [];
         this.uiChange.notify();
       },
       error: () => {
         this.practiceEmployees = [];
+      },
+    });
+  }
+
+  filteredPracticeEmployees(): Record<string, unknown>[] {
+    const q = this.misEmployeeListQuery.trim().toLowerCase();
+    const filter = this.misEmployeeStatusFilter;
+    return this.practiceEmployees.filter((e) => {
+      const active = e['active'] !== false;
+      if (filter === '') {
+        if (!active) {
+          return false;
+        }
+      } else if (filter === 'ACTIVE') {
+        if (!active) {
+          return false;
+        }
+      } else if (filter === 'ARCHIVED') {
+        if (active) {
+          return false;
+        }
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [e['displayName'], e['email'], e['roleCode'], e['userId'], e['skills']]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  misEmployeeStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.practiceEmployees.length,
+      ACTIVE: 0,
+      ARCHIVED: 0,
+    };
+    for (const e of this.practiceEmployees) {
+      if (e['active'] === false) {
+        counts['ARCHIVED']++;
+      } else {
+        counts['ACTIVE']++;
+      }
+    }
+    return counts;
+  }
+
+  openMisDirectory(): void {
+    this.archiveConfirmEmployee = null;
+    void this.router.navigate(['/mis']);
+  }
+
+  openMisEmployeeCreate(): void {
+    this.resetEmployeeForm();
+    void this.router.navigate(['/mis/employees/new']);
+  }
+
+  openMisTimesheetCreate(): void {
+    void this.router.navigate(['/mis/timesheets/new']);
+  }
+
+  openMisEmployee(employee: Record<string, unknown> | { id: unknown }): void {
+    const id = Number(employee?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    void this.router.navigateByUrl(`/mis/employees/${id}`);
+  }
+
+  openMisEmployeeEdit(employee: Record<string, unknown>): void {
+    const id = Number(employee?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.fillEmployeeForm(employee);
+    void this.router.navigateByUrl(`/mis/employees/${id}/edit`);
+  }
+
+  resetEmployeeForm(): void {
+    this.employeeForm = {
+      id: null,
+      displayName: '',
+      userId: '',
+      email: '',
+      roleCode: 'EXECUTIVE',
+      skills: '',
+      costRatePerHour: 500,
+      capacityHoursWeek: 40,
+    };
+  }
+
+  fillEmployeeForm(employee: Record<string, unknown>): void {
+    this.employeeForm = {
+      id: Number(employee['id']) || null,
+      displayName: String(employee['displayName'] || ''),
+      userId: String(employee['userId'] || ''),
+      email: String(employee['email'] || ''),
+      roleCode: String(employee['roleCode'] || 'EXECUTIVE'),
+      skills: String(employee['skills'] || ''),
+      costRatePerHour:
+        employee['costRatePerHour'] != null ? Number(employee['costRatePerHour']) : 500,
+      capacityHoursWeek:
+        employee['capacityHoursWeek'] != null ? Number(employee['capacityHoursWeek']) : 40,
+    };
+  }
+
+  loadPracticeEmployeeById(id: number, thenEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open employee';
+      this.uiChange.notify();
+      return;
+    }
+    this.api.getPracticeEmployee(id).subscribe({
+      next: (employee) => {
+        this.selectedPracticeEmployee = employee;
+        if (thenEdit) {
+          this.fillEmployeeForm(employee);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.selectedPracticeEmployee = null;
+        this.setError(err, 'Failed to load employee');
+        this.uiChange.notify();
+      },
+    });
+  }
+
+  savePracticeEmployee(): void {
+    const f = this.employeeForm;
+    if (!f.displayName.trim()) {
+      this.error = 'Employee name is required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      displayName: f.displayName.trim(),
+      userId: f.userId || undefined,
+      email: f.email || undefined,
+      roleCode: f.roleCode,
+      skills: f.skills || undefined,
+      costRatePerHour: f.costRatePerHour ?? 500,
+      capacityHoursWeek: f.capacityHoursWeek ?? 40,
+    };
+    if (f.id != null) {
+      this.api.updatePracticeEmployee(f.id, body).subscribe({
+        next: (saved) => {
+          this.busy = false;
+          this.message = 'Employee updated';
+          this.error = '';
+          this.selectedPracticeEmployee = saved;
+          this.loadPracticeMisDesk();
+          void this.router.navigateByUrl(`/mis/employees/${f.id}`);
+          this.uiChange.notify();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Update employee failed');
+        },
+      });
+      return;
+    }
+    this.api.createPracticeEmployee(body).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = 'Employee saved';
+        this.error = '';
+        this.loadPracticeMisDesk();
+        this.loadPracticeDashboard();
+        const id = Number(saved?.['id']);
+        if (Number.isFinite(id)) {
+          this.selectedPracticeEmployee = saved;
+          void this.router.navigateByUrl(`/mis/employees/${id}`);
+        } else {
+          this.openMisDirectory();
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save employee failed');
+      },
+    });
+  }
+
+  /** @deprecated Prefer savePracticeEmployee + dedicated routes. */
+  createPracticeEmployee(): void {
+    this.savePracticeEmployee();
+  }
+
+  requestArchivePracticeEmployee(employee: Record<string, unknown>): void {
+    this.archiveConfirmEmployee = employee;
+    this.uiChange.notify();
+  }
+
+  cancelArchivePracticeEmployee(): void {
+    this.archiveConfirmEmployee = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchivePracticeEmployee(): void {
+    const employee = this.archiveConfirmEmployee;
+    const id = Number(employee?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeEmployee(id, { active: false }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['displayName'] || 'Employee'} archived`;
+        this.error = '';
+        this.archiveConfirmEmployee = null;
+        this.selectedPracticeEmployee = saved;
+        this.loadPracticeMisDesk();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Archive failed');
+      },
+    });
+  }
+
+  restorePracticeEmployee(employee: Record<string, unknown>): void {
+    const id = Number(employee?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.busy = true;
+    this.api.updatePracticeEmployee(id, { active: true }).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = `${saved['displayName'] || 'Employee'} restored`;
+        this.error = '';
+        this.selectedPracticeEmployee = saved;
+        this.loadPracticeMisDesk();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Restore failed');
       },
     });
   }
@@ -4139,46 +4403,6 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  createPracticeEmployee(): void {
-    const f = this.employeeForm;
-    if (!f.displayName.trim()) {
-      this.error = 'Employee name is required';
-      return;
-    }
-    this.busy = true;
-    this.api
-      .createPracticeEmployee({
-        displayName: f.displayName.trim(),
-        userId: f.userId || undefined,
-        email: f.email || undefined,
-        roleCode: f.roleCode,
-        skills: f.skills || undefined,
-        costRatePerHour: f.costRatePerHour ?? 500,
-        capacityHoursWeek: f.capacityHoursWeek ?? 40,
-      })
-      .subscribe({
-        next: () => {
-          this.busy = false;
-          this.message = 'Employee saved';
-          this.employeeForm = {
-            displayName: '',
-            userId: '',
-            email: '',
-            roleCode: 'EXECUTIVE',
-            skills: '',
-            costRatePerHour: 500,
-            capacityHoursWeek: 40,
-          };
-          this.loadPracticeMisDesk();
-          this.loadPracticeDashboard();
-        },
-        error: (err) => {
-          this.busy = false;
-          this.setError(err, 'Save employee failed');
-        },
-      });
-  }
-
   createPracticeTimesheet(): void {
     const f = this.timesheetForm;
     if (!f.employeeId || !f.accountId || f.hours == null) {
@@ -4211,6 +4435,7 @@ export class AppComponent implements OnInit, OnDestroy {
           };
           this.loadPracticeTimesheets();
           this.loadPracticeWorkload();
+          this.openMisDirectory();
         },
         error: (err) => {
           this.busy = false;
@@ -4354,26 +4579,152 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   loadPracticeInvoices(accountId?: number): void {
-    this.api
-      .listPracticeInvoices(accountId, this.invoiceFilterStatus || undefined)
-      .subscribe({
-        next: (rows) => {
-          this.practiceInvoices = rows || [];
-          this.uiChange.notify();
-        },
-        error: () => {
-          this.practiceInvoices = [];
-        },
-      });
+    // Load full set for client-side chips (do not pass status — Working hides CANCELLED locally)
+    this.api.listPracticeInvoices(accountId, undefined).subscribe({
+      next: (rows) => {
+        this.practiceInvoices = rows || [];
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.practiceInvoices = [];
+      },
+    });
   }
 
-  createPracticeInvoice(): void {
-    const f = this.invoiceForm;
-    if (!f.accountId || !f.description || f.unitRate == null) {
-      this.error = 'Client, description, and unit rate are required';
+  filteredPracticeInvoices(): Record<string, unknown>[] {
+    const q = this.financeListQuery.trim().toLowerCase();
+    const filter = this.financeStatusFilter;
+    return this.practiceInvoices.filter((inv) => {
+      const st = String(inv['status'] || '').toUpperCase();
+      if (filter === '') {
+        if (st === 'CANCELLED') {
+          return false;
+        }
+      } else if (filter !== 'ALL' && st !== filter) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const hay = [
+        inv['invoiceNumber'],
+        inv['status'],
+        inv['notes'],
+        this.accountName(inv['accountId'] as number),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  financeStatusCounts(): Record<string, number> {
+    const counts: Record<string, number> = {
+      TOTAL: this.practiceInvoices.length,
+      DRAFT: 0,
+      ISSUED: 0,
+      PARTIAL: 0,
+      PAID: 0,
+      CANCELLED: 0,
+    };
+    for (const inv of this.practiceInvoices) {
+      const st = String(inv['status'] || 'DRAFT').toUpperCase();
+      if (counts[st] != null) {
+        counts[st]++;
+      }
+    }
+    return counts;
+  }
+
+  openFinanceDirectory(): void {
+    this.archiveConfirmInvoice = null;
+    void this.router.navigate(['/finance']);
+  }
+
+  openFinanceCreate(): void {
+    this.resetInvoiceForm();
+    void this.router.navigate(['/finance/new']);
+  }
+
+  openExpenseCreate(): void {
+    void this.router.navigate(['/finance/expenses/new']);
+  }
+
+  openFinanceInvoice(invoice: Record<string, unknown> | { id: unknown }): void {
+    const id = Number(invoice?.['id']);
+    if (!Number.isFinite(id)) {
       return;
     }
-    this.busy = true;
+    void this.router.navigateByUrl(`/finance/${id}`);
+  }
+
+  openFinanceEdit(invoice: Record<string, unknown>): void {
+    const id = Number(invoice?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+    this.fillInvoiceForm(invoice);
+    void this.router.navigateByUrl(`/finance/${id}/edit`);
+  }
+
+  resetInvoiceForm(): void {
+    this.invoiceForm = {
+      id: null,
+      accountId: null,
+      invoiceDate: '',
+      dueDate: '',
+      notes: '',
+      lineType: 'RETAINERSHIP',
+      description: '',
+      sacCode: '998221',
+      quantity: 1,
+      unitRate: null,
+    };
+  }
+
+  fillInvoiceForm(invoice: Record<string, unknown>): void {
+    const lines = (invoice['lines'] as Record<string, unknown>[] | undefined) || [];
+    const first = lines[0] || {};
+    this.invoiceForm = {
+      id: Number(invoice['id']) || null,
+      accountId: invoice['accountId'] != null ? Number(invoice['accountId']) : null,
+      invoiceDate: String(invoice['invoiceDate'] || ''),
+      dueDate: String(invoice['dueDate'] || ''),
+      notes: String(invoice['notes'] || ''),
+      lineType: String(first['lineType'] || 'RETAINERSHIP'),
+      description: String(first['description'] || ''),
+      sacCode: String(first['sacCode'] || '998221'),
+      quantity: first['quantity'] != null ? Number(first['quantity']) : 1,
+      unitRate: first['unitRate'] != null ? Number(first['unitRate']) : null,
+    };
+  }
+
+  loadPracticeInvoiceById(id: number, thenEdit = false): void {
+    if (!this.auth.getAccessToken()) {
+      this.showLogin = true;
+      this.error = 'Sign in required to open invoice';
+      this.uiChange.notify();
+      return;
+    }
+    this.api.getPracticeInvoice(id).subscribe({
+      next: (invoice) => {
+        this.selectedPracticeInvoice = invoice;
+        if (thenEdit) {
+          this.fillInvoiceForm(invoice);
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.selectedPracticeInvoice = null;
+        this.setError(err, 'Failed to load invoice');
+        this.uiChange.notify();
+      },
+    });
+  }
+
+  private invoiceLinePayload(): Record<string, unknown> {
+    const f = this.invoiceForm;
     const line: Record<string, unknown> = {
       lineType: f.lineType,
       description: f.description,
@@ -4384,37 +4735,79 @@ export class AppComponent implements OnInit, OnDestroy {
     if (f.lineType === 'HOURLY') {
       line['hours'] = f.quantity ?? 1;
     }
-    this.api
-      .createPracticeInvoice({
-        accountId: f.accountId,
-        invoiceDate: f.invoiceDate || undefined,
-        dueDate: f.dueDate || undefined,
-        notes: f.notes || undefined,
-        lines: [line],
-      })
-      .subscribe({
-        next: () => {
+    return line;
+  }
+
+  savePracticeInvoice(): void {
+    const f = this.invoiceForm;
+    if (!f.accountId || !f.description || f.unitRate == null) {
+      this.error = 'Client, description, and unit rate are required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      accountId: f.accountId,
+      invoiceDate: f.invoiceDate || undefined,
+      dueDate: f.dueDate || undefined,
+      notes: f.notes || undefined,
+      lines: [this.invoiceLinePayload()],
+    };
+    if (f.id != null) {
+      this.api.updatePracticeInvoice(f.id, body).subscribe({
+        next: (saved) => {
           this.busy = false;
-          this.message = 'Invoice draft created (server tax totals)';
-          this.invoiceForm = {
-            accountId: f.accountId,
-            invoiceDate: '',
-            dueDate: '',
-            notes: '',
-            lineType: 'RETAINERSHIP',
-            description: '',
-            sacCode: '998221',
-            quantity: 1,
-            unitRate: null,
-          };
+          this.message = 'Invoice draft updated';
+          this.error = '';
+          this.selectedPracticeInvoice = saved;
           this.loadPracticeFinanceDesk();
-          this.loadPracticeDashboard();
+          void this.router.navigateByUrl(`/finance/${f.id}`);
+          this.uiChange.notify();
         },
         error: (err) => {
           this.busy = false;
-          this.setError(err, 'Create invoice failed');
+          this.setError(err, 'Update invoice failed');
         },
       });
+      return;
+    }
+    this.api.createPracticeInvoice(body).subscribe({
+      next: (saved) => {
+        this.busy = false;
+        this.message = 'Invoice draft created (server tax totals)';
+        this.error = '';
+        this.loadPracticeFinanceDesk();
+        this.loadPracticeDashboard();
+        const id = Number(saved?.['id']);
+        if (Number.isFinite(id)) {
+          this.selectedPracticeInvoice = saved;
+          void this.router.navigateByUrl(`/finance/${id}`);
+        } else {
+          this.openFinanceDirectory();
+        }
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create invoice failed');
+      },
+    });
+  }
+
+  /** @deprecated Prefer savePracticeInvoice + dedicated routes. */
+  createPracticeInvoice(): void {
+    this.savePracticeInvoice();
+  }
+
+  private refreshSelectedInvoice(id: number): void {
+    this.api.getPracticeInvoice(id).subscribe({
+      next: (invoice) => {
+        this.selectedPracticeInvoice = invoice;
+        this.uiChange.notify();
+      },
+      error: () => {
+        /* list refresh still happens */
+      },
+    });
   }
 
   issuePracticeInvoice(id: unknown): void {
@@ -4424,11 +4817,14 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     this.busy = true;
     this.api.issuePracticeInvoice(n).subscribe({
-      next: () => {
+      next: (saved) => {
         this.busy = false;
         this.message = 'Invoice issued';
+        this.selectedPracticeInvoice = saved || this.selectedPracticeInvoice;
         this.loadPracticeFinanceDesk();
         this.loadPracticeDashboard();
+        this.refreshSelectedInvoice(n);
+        this.uiChange.notify();
       },
       error: (err) => {
         this.busy = false;
@@ -4437,23 +4833,50 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** @deprecated Prefer request/confirmArchivePracticeInvoice on detail. */
   cancelPracticeInvoice(id: unknown): void {
     const n = Number(id);
     if (!n) {
       return;
     }
-    const reason = window.prompt('Cancel reason', 'Cancelled by staff') || 'Cancelled';
+    this.requestArchivePracticeInvoice(
+      this.selectedPracticeInvoice?.['id'] === n
+        ? this.selectedPracticeInvoice!
+        : { id: n }
+    );
+  }
+
+  requestArchivePracticeInvoice(invoice: Record<string, unknown>): void {
+    this.archiveConfirmInvoice = invoice;
+    this.uiChange.notify();
+  }
+
+  cancelArchivePracticeInvoice(): void {
+    this.archiveConfirmInvoice = null;
+    this.uiChange.notify();
+  }
+
+  confirmArchivePracticeInvoice(): void {
+    const invoice = this.archiveConfirmInvoice;
+    const id = Number(invoice?.['id']);
+    if (!Number.isFinite(id)) {
+      return;
+    }
     this.busy = true;
-    this.api.cancelPracticeInvoice(n, { reason }).subscribe({
-      next: () => {
+    this.api.cancelPracticeInvoice(id, { reason: 'Archived from Finance desk' }).subscribe({
+      next: (saved) => {
         this.busy = false;
-        this.message = 'Invoice cancelled (audit recorded)';
+        this.message = `${saved['invoiceNumber'] || 'Invoice'} archived (CANCELLED)`;
+        this.error = '';
+        this.archiveConfirmInvoice = null;
+        this.selectedPracticeInvoice = saved;
         this.loadPracticeFinanceDesk();
         this.loadPracticeDashboard();
+        this.uiChange.notify();
       },
       error: (err) => {
         this.busy = false;
-        this.setError(err, 'Cancel invoice failed');
+        this.setError(err, 'Archive failed');
       },
     });
   }
@@ -4480,6 +4903,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.message = 'Payment / receipt recorded';
         this.loadPracticeFinanceDesk();
         this.loadPracticeDashboard();
+        this.refreshSelectedInvoice(id);
       },
       error: (err) => {
         this.busy = false;
@@ -4510,6 +4934,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.message = 'Credit note issued';
         this.loadPracticeFinanceDesk();
         this.loadPracticeDashboard();
+        this.refreshSelectedInvoice(id);
       },
       error: (err) => {
         this.busy = false;
@@ -4645,6 +5070,7 @@ export class AppComponent implements OnInit, OnDestroy {
           };
           this.loadPracticeExpenses();
           this.loadPracticeDashboard();
+          this.openFinanceDirectory();
         },
         error: (err) => {
           this.busy = false;

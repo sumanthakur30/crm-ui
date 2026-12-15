@@ -1,19 +1,27 @@
-<div class="row wrap" style="margin-bottom: 0.75rem">
-  <button type="button" class="btn" (click)="ui.loadPracticeMisDesk()">Refresh</button>
-  <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.exportPracticeMis('profitability')">
-    Export profitability CSV
-  </button>
-  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('timesheets')">
-    Export timesheets
-  </button>
-  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('exceptions')">
-    Export exceptions
-  </button>
-  <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('workload')">
-    Export workload
-  </button>
-  <span class="muted">Cost = APPROVED billable hours × employee cost rate (default ₹500/hr)</span>
-</div>
+<header class="page-head">
+  <div>
+    <h2>MIS</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      Dashboards first — profitability, exceptions, workload. Employee admin is secondary.
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.loadPracticeMisDesk()" [disabled]="ui.busy">Refresh</button>
+    <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.exportPracticeMis('profitability')">
+      Export profitability CSV
+    </button>
+    <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('timesheets')">
+      Export timesheets
+    </button>
+    <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('exceptions')">
+      Export exceptions
+    </button>
+    <button type="button" class="btn ghost" [disabled]="ui.busy" (click)="ui.exportPracticeMis('workload')">
+      Export workload
+    </button>
+    <button type="button" class="btn primary" (click)="ui.openMisEmployeeCreate()">Add employee</button>
+  </div>
+</header>
 
 <div class="grid-3" style="margin-bottom: 0.75rem" *ngIf="ui.practiceExceptions as ex">
   <article class="panel compact">
@@ -48,86 +56,15 @@
 
 <div class="grid-2">
   <section class="panel">
-    <h2>Add employee</h2>
-    <form class="form" (ngSubmit)="ui.createPracticeEmployee()">
-      <div class="row wrap">
-        <label>Name * <input required [(ngModel)]="ui.employeeForm.displayName" name="empName" /></label>
-        <label>User id <input [(ngModel)]="ui.employeeForm.userId" name="empUser" placeholder="auth user id" /></label>
-        <label>
-          Role
-          <select [(ngModel)]="ui.employeeForm.roleCode" name="empRole">
-            <option *ngFor="let r of ui.practiceEmployeeRoles" [value]="r">{{ r }}</option>
-          </select>
-        </label>
-      </div>
-      <div class="row wrap">
-        <label>Email <input [(ngModel)]="ui.employeeForm.email" name="empEmail" /></label>
-        <label
-          >Skills <input [(ngModel)]="ui.employeeForm.skills" name="empSkills" placeholder="GST, ROC, Audit"
-        /></label>
-        <label
-          >Cost ₹/hr
-          <input type="number" step="0.01" [(ngModel)]="ui.employeeForm.costRatePerHour" name="empCost"
-        /></label>
-        <label
-          >Capacity hrs/wk
-          <input type="number" step="0.5" [(ngModel)]="ui.employeeForm.capacityHoursWeek" name="empCap"
-        /></label>
-      </div>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Save employee</button>
-    </form>
-  </section>
-
-  <section class="panel">
-    <h2>Log timesheet</h2>
-    <form class="form" (ngSubmit)="ui.createPracticeTimesheet()">
-      <div class="row wrap">
-        <label>
-          Employee *
-          <select required [(ngModel)]="ui.timesheetForm.employeeId" name="tsEmp">
-            <option [ngValue]="null">Select</option>
-            <option *ngFor="let e of ui.practiceEmployees" [ngValue]="e['id']">{{ e['displayName'] }}</option>
-          </select>
-        </label>
-        <label>
-          Client *
-          <select required [(ngModel)]="ui.timesheetForm.accountId" name="tsAcct">
-            <option [ngValue]="null">Select</option>
-            <option *ngFor="let a of ui.accounts" [ngValue]="a.id">{{ a.name }} (#{{ a.id }})</option>
-          </select>
-        </label>
-        <label>Date <input type="date" [(ngModel)]="ui.timesheetForm.workDate" name="tsDate" /></label>
-        <label>Hours * <input type="number" step="0.25" required [(ngModel)]="ui.timesheetForm.hours" name="tsHrs" /></label>
-      </div>
-      <div class="row wrap">
-        <label
-          >Assignment id
-          <input type="number" [(ngModel)]="ui.timesheetForm.assignmentId" name="tsAsg"
-        /></label>
-        <label>
-          Billable
-          <input type="checkbox" [(ngModel)]="ui.timesheetForm.billable" name="tsBill" />
-        </label>
-        <label>Description <input [(ngModel)]="ui.timesheetForm.description" name="tsDesc" /></label>
-      </div>
-      <button type="submit" class="btn primary" [disabled]="ui.busy">Save draft</button>
-    </form>
-  </section>
-</div>
-
-<div class="grid-2" style="margin-top: 0.75rem">
-  <section class="panel">
     <div class="row between wrap">
-      <h2>Team workload</h2>
-      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.suggestPracticeAssignee()">
-        Suggest assignee
-      </button>
+      <h2 style="margin: 0">Team workload</h2>
+      <button type="button" class="btn" [disabled]="ui.busy" (click)="ui.suggestPracticeAssignee()">Suggest assignee</button>
     </div>
     <p class="hint" *ngIf="ui.practiceAssigneeSuggestion as s">
       Top: {{ $any(s['top'])?.displayName || '—' }} (score {{ $any(s['top'])?.score || '—' }}) —
       {{ $any(s['top'])?.rationale || '' }}
     </p>
-    <ul class="member-list">
+    <ul class="member-list" style="margin-top: 0.65rem">
       <li *ngFor="let e of ui.practiceWorkload">
         <strong>{{ e['displayName'] }}</strong>
         <span class="badge">{{ e['roleCode'] }}</span>
@@ -143,13 +80,16 @@
   </section>
 
   <section class="panel">
-    <h2>Timesheets</h2>
-    <ul class="member-list">
+    <div class="row between wrap">
+      <h2 style="margin: 0">Timesheets</h2>
+      <button type="button" class="btn ghost" (click)="ui.openMisTimesheetCreate()">Log time</button>
+    </div>
+    <ul class="member-list" style="margin-top: 0.65rem">
       <li *ngFor="let t of ui.practiceTimesheets">
         <strong>#{{ t['id'] }}</strong>
         <span class="badge">{{ t['status'] }}</span>
         <span class="muted"
-          >{{ $any(t['employee'])?.displayName || t['employeeId'] }} · client #{{ t['accountId'] }} ·
+          >{{ $any(t['employee'])?.displayName || t['employeeId'] }} · {{ ui.accountName($any(t['accountId'])) }} ·
           {{ t['workDate'] }} · {{ t['hours'] }}h</span
         >
         <button
@@ -187,16 +127,18 @@
 
 <section class="panel" style="margin-top: 0.75rem">
   <div class="row between wrap">
-    <h2>Client profitability</h2>
+    <div>
+      <h2 style="margin: 0">Client profitability</h2>
+      <p class="hint" style="margin: 0.25rem 0 0" *ngIf="ui.practiceProfitability as p">
+        {{ $any(p['costAssumption'])?.formula }} · default ₹{{ $any(p['costAssumption'])?.defaultCostRatePerHour }}
+      </p>
+    </div>
     <div class="row wrap">
       <label>From <input type="date" [(ngModel)]="ui.misFrom" name="misFrom" (change)="ui.loadPracticeProfitability()" /></label>
       <label>To <input type="date" [(ngModel)]="ui.misTo" name="misTo" (change)="ui.loadPracticeProfitability()" /></label>
     </div>
   </div>
-  <p class="hint" *ngIf="ui.practiceProfitability as p">
-    {{ $any(p['costAssumption'])?.formula }} · default ₹{{ $any(p['costAssumption'])?.defaultCostRatePerHour }}
-  </p>
-  <table class="table" *ngIf="ui.practiceProfitability as p">
+  <table class="table" *ngIf="ui.practiceProfitability as p" style="margin-top: 0.65rem">
     <thead>
       <tr>
         <th>Client</th>
@@ -264,5 +206,91 @@
         <li *ngIf="!($any(ex['complianceRisks']) || []).length" class="muted">None</li>
       </ul>
     </div>
+  </div>
+</section>
+
+<section class="panel" style="margin-top: 0.75rem">
+  <div class="row between wrap">
+    <div>
+      <h2 style="margin: 0">Employees</h2>
+      <p class="hint" style="margin: 0.25rem 0 0">
+        Secondary admin — open, edit, or archive. Cost = APPROVED billable hours × cost rate.
+        <span *ngIf="ui.misEmployeeListQuery.trim()"> · filtered {{ ui.filteredPracticeEmployees().length }}</span>
+      </p>
+    </div>
+    <button type="button" class="btn primary" (click)="ui.openMisEmployeeCreate()">Add employee</button>
+  </div>
+
+  <div class="lifecycle" style="margin: 0.65rem 0">
+    <button type="button" class="chip" [class.active]="ui.misEmployeeStatusFilter === ''" (click)="setEmpStatus('')">
+      Working <span>{{ (ui.misEmployeeStatusCounts()['TOTAL'] || 0) - (ui.misEmployeeStatusCounts()['ARCHIVED'] || 0) }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.misEmployeeStatusFilter === 'ACTIVE'"
+      (click)="setEmpStatus('ACTIVE')"
+    >
+      Active <span>{{ ui.misEmployeeStatusCounts()['ACTIVE'] || 0 }}</span>
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.active]="ui.misEmployeeStatusFilter === 'ARCHIVED'"
+      (click)="setEmpStatus('ARCHIVED')"
+    >
+      Archived <span>{{ ui.misEmployeeStatusCounts()['ARCHIVED'] || 0 }}</span>
+    </button>
+    <button type="button" class="chip" [class.active]="ui.misEmployeeStatusFilter === 'ALL'" (click)="setEmpStatus('ALL')">
+      All <span>{{ ui.misEmployeeStatusCounts()['TOTAL'] || 0 }}</span>
+    </button>
+  </div>
+
+  <label style="display: block; margin-bottom: 0.65rem; max-width: 20rem">
+    Search
+    <input
+      [(ngModel)]="ui.misEmployeeListQuery"
+      name="misEmpSearch"
+      placeholder="Name, role, email…"
+      (ngModelChange)="ui.notifyUi()"
+    />
+  </label>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Cost ₹/hr</th>
+          <th>Capacity</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of ui.filteredPracticeEmployees()" class="clickable">
+          <td [routerLink]="['/mis/employees', e['id']]">
+            <strong>{{ e['displayName'] }}</strong>
+            <div class="muted" *ngIf="e['email']">{{ e['email'] }}</div>
+          </td>
+          <td [routerLink]="['/mis/employees', e['id']]">{{ e['roleCode'] }}</td>
+          <td [routerLink]="['/mis/employees', e['id']]">{{ e['costRatePerHour'] }}</td>
+          <td class="muted" [routerLink]="['/mis/employees', e['id']]">{{ e['capacityHoursWeek'] }}h/wk</td>
+          <td [routerLink]="['/mis/employees', e['id']]">
+            <span class="badge" [class.ok]="e['active'] !== false" [class.warn]="e['active'] === false">
+              {{ e['active'] === false ? 'ARCHIVED' : 'ACTIVE' }}
+            </span>
+          </td>
+          <td class="row wrap">
+            <a class="btn ghost" [routerLink]="['/mis/employees', e['id']]">Open</a>
+            <a class="btn ghost" [routerLink]="['/mis/employees', e['id'], 'edit']" (click)="ui.fillEmployeeForm(e)">Edit</a>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.filteredPracticeEmployees().length">
+          <td colspan="6" class="muted">No employees — add one to start workload tracking.</td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </section>

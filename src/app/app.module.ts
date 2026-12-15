@@ -38,7 +38,13 @@ import { DocumentsDeskComponent } from './features/desks/documents-desk.componen
 import { DocumentsDetailDeskComponent } from './features/desks/documents-detail-desk.component';
 import { DocumentsFormDeskComponent } from './features/desks/documents-form-desk.component';
 import { FinanceDeskComponent } from './features/desks/finance-desk.component';
+import { FinanceDetailDeskComponent } from './features/desks/finance-detail-desk.component';
+import { FinanceFormDeskComponent } from './features/desks/finance-form-desk.component';
+import { ExpenseFormDeskComponent } from './features/desks/expense-form-desk.component';
 import { MisDeskComponent } from './features/desks/mis-desk.component';
+import { MisEmployeeDetailDeskComponent } from './features/desks/mis-employee-detail-desk.component';
+import { MisEmployeeFormDeskComponent } from './features/desks/mis-employee-form-desk.component';
+import { MisTimesheetFormDeskComponent } from './features/desks/mis-timesheet-form-desk.component';
 import { PortalDeskComponent } from './features/desks/portal-desk.component';
 import { AdvancedDeskComponent } from './features/desks/advanced-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
@@ -72,7 +78,13 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     DocumentsFormDeskComponent,
     DocumentsDetailDeskComponent,
     FinanceDeskComponent,
+    FinanceFormDeskComponent,
+    FinanceDetailDeskComponent,
+    ExpenseFormDeskComponent,
     MisDeskComponent,
+    MisEmployeeFormDeskComponent,
+    MisEmployeeDetailDeskComponent,
+    MisTimesheetFormDeskComponent,
     PortalDeskComponent,
     AdvancedDeskComponent,
     CampaignsDeskComponent,

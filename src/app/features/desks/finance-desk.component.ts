@@ -21,4 +21,19 @@ export class FinanceDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'finance');
   }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.ui.archiveConfirmInvoice = null;
+    this.ui.selectedPracticeInvoice = null;
+    if (!this.ui.accounts.length) {
+      this.ui.loadAccounts();
+    }
+    this.ui.loadPracticeFinanceDesk();
+  }
+
+  setStatus(status: string): void {
+    this.ui.financeStatusFilter = status;
+    this.ui.notifyUi();
+  }
 }

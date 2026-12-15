@@ -1163,6 +1163,13 @@ export class CrmApiService {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/invoices`, body);
   }
 
+  updatePracticeInvoice(
+    id: number,
+    body: Record<string, unknown>
+  ): Observable<Record<string, unknown>> {
+    return this.http.patch<Record<string, unknown>>(`${this.base}/practice/invoices/${id}`, body);
+  }
+
   issuePracticeInvoice(id: number): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/practice/invoices/${id}/issue`, {});
   }
@@ -1260,6 +1267,10 @@ export class CrmApiService {
       params = params.set('branchId', String(branchId));
     }
     return this.http.get<Record<string, unknown>[]>(`${this.base}/practice/employees`, { params });
+  }
+
+  getPracticeEmployee(id: number): Observable<Record<string, unknown>> {
+    return this.http.get<Record<string, unknown>>(`${this.base}/practice/employees/${id}`);
   }
 
   createPracticeEmployee(body: Record<string, unknown>): Observable<Record<string, unknown>> {

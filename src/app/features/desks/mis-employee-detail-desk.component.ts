@@ -1,0 +1,44 @@
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, OnDestroy } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { AppComponent } from '../../app.component';
+import { CRM_UI } from '../../core/crm-ui.token';
+import { CrmUiChangeService } from '../../core/crm-ui-change.service';
+import { CrmNavService } from '../../core/crm-nav.service';
+import { CrmDeskComponentBase } from './crm-desk.component';
+
+@Component({
+  selector: 'app-mis-employee-detail-desk',
+  templateUrl: './mis-employee-detail-desk.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MisEmployeeDetailDeskComponent extends CrmDeskComponentBase implements OnDestroy {
+  private paramSub: Subscription | null = null;
+
+  constructor(
+    @Inject(CRM_UI) ui: AppComponent,
+    changes: CrmUiChangeService,
+    cdr: ChangeDetectorRef,
+    private readonly activatedRoute: ActivatedRoute,
+    nav: CrmNavService
+  ) {
+    super(ui, changes, cdr, activatedRoute, nav, 'mis');
+  }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.paramSub = this.activatedRoute.paramMap.subscribe((params) => {
+      const id = Number(params.get('employeeId'));
+      if (!Number.isFinite(id)) {
+        this.ui.openMisDirectory();
+        return;
+      }
+      this.ui.loadPracticeEmployeeById(id, false);
+    });
+  }
+
+  override ngOnDestroy(): void {
+    this.paramSub?.unsubscribe();
+    super.ngOnDestroy();
+  }
+}
