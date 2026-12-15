@@ -78,7 +78,13 @@
       </div>
       <div class="row wrap">
         <label>Taxable <input [ngModel]="inv['taxableAmount'] ?? '—'" name="fTax" readonly /></label>
-        <label>GST <input [ngModel]="((inv['cgstAmount'] || 0) + (inv['sgstAmount'] || 0) + (inv['igstAmount'] || 0))" name="fGst" readonly /></label>
+        <label
+          >GST
+          <input
+            [ngModel]="($any(inv)['cgstAmount'] || 0) + ($any(inv)['sgstAmount'] || 0) + ($any(inv)['igstAmount'] || 0)"
+            name="fGst"
+            readonly
+        /></label>
         <label>Outstanding <input [ngModel]="inv['outstandingAmount'] ?? '—'" name="fOut" readonly /></label>
       </div>
       <label *ngIf="inv['notes']">Notes <input [ngModel]="inv['notes']" name="fNotes" readonly /></label>
