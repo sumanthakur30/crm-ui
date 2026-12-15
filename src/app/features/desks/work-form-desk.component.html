@@ -1,0 +1,98 @@
+<header class="page-head">
+  <div>
+    <p class="section-label">Work</p>
+    <h2>{{ isEdit ? 'Edit assignment' : 'Add assignment' }}</h2>
+    <p class="hint" style="margin: 0.25rem 0 0">
+      {{ isEdit ? 'Update assignment fields, then save.' : 'Link a client, optional compliance / period, then create.' }}
+    </p>
+  </div>
+  <div class="row wrap">
+    <button type="button" class="btn" (click)="ui.openWorkDirectory()">Cancel</button>
+    <button
+      type="button"
+      class="btn"
+      *ngIf="isEdit && ui.assignmentForm.id"
+      (click)="ui.openWorkAssignment({ id: ui.assignmentForm.id })"
+    >
+      View
+    </button>
+  </div>
+</header>
+
+<section class="panel">
+  <form class="form" (ngSubmit)="ui.savePracticeAssignment()">
+    <div class="form-section">
+      <h3>Assignment</h3>
+      <label>Title * <input required [(ngModel)]="ui.assignmentForm.title" name="asTitle" /></label>
+      <div class="row wrap">
+        <label>
+          Client *
+          <select required [(ngModel)]="ui.assignmentForm.accountId" name="asAcct">
+            <option [ngValue]="null" disabled>Select client</option>
+            <option *ngFor="let a of ui.accounts" [ngValue]="a.id">
+              {{ a.name }} · {{ a.entityType || 'OTHER' }} · #{{ a.id }}
+            </option>
+          </select>
+        </label>
+        <label>Period key <input [(ngModel)]="ui.assignmentForm.periodKey" name="asPeriod" placeholder="2026-12" /></label>
+        <label>Due <input type="date" [(ngModel)]="ui.assignmentForm.dueDate" name="asDue" /></label>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <h3>Links (optional)</h3>
+      <div class="row wrap">
+        <label>
+          Subscription id
+          <input type="number" [(ngModel)]="ui.assignmentForm.subscriptionId" name="asSub" [readonly]="isEdit" />
+        </label>
+        <label>
+          Compliance item id
+          <input type="number" [(ngModel)]="ui.assignmentForm.complianceItemId" name="asComp" [readonly]="isEdit" />
+        </label>
+      </div>
+      <p class="hint">Subscription / compliance ids stay numeric for now; pickers land with Compliance/Services polish.</p>
+    </div>
+
+    <div class="form-section">
+      <h3>Ownership</h3>
+      <div class="row wrap">
+        <label>
+          Assignee
+          <select [(ngModel)]="ui.assignmentForm.assigneeUserId" name="asAssignee">
+            <option value="">— unassigned —</option>
+            <option *ngFor="let m of ui.members" [value]="m.userId">
+              {{ m.displayName || m.userId }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Reviewer
+          <select [(ngModel)]="ui.assignmentForm.reviewerUserId" name="asReviewer">
+            <option value="">— none —</option>
+            <option *ngFor="let m of ui.members" [value]="m.userId">
+              {{ m.displayName || m.userId }}
+            </option>
+          </select>
+        </label>
+        <label *ngIf="isEdit">
+          Status
+          <select [(ngModel)]="ui.assignmentForm.status" name="asStatus">
+            <option *ngFor="let s of ui.practiceAssignmentStatuses" [ngValue]="s">{{ s }}</option>
+          </select>
+        </label>
+      </div>
+      <label class="row" *ngIf="!isEdit" style="align-items: center; gap: 0.35rem">
+        <input type="checkbox" [(ngModel)]="ui.assignmentForm.createDefaultTask" name="asTask" />
+        Create default task
+      </label>
+    </div>
+
+    <div class="row wrap" style="margin-top: 0.75rem">
+      <button type="submit" class="btn primary" [disabled]="ui.busy">
+        {{ isEdit ? 'Save changes' : 'Create assignment' }}
+      </button>
+      <button type="button" class="btn" (click)="ui.openWorkDirectory()">Cancel</button>
+    </div>
+  </form>
+</section>

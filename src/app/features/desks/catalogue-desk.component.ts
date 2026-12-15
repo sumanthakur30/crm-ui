@@ -21,4 +21,16 @@ export class CatalogueDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'catalogue');
   }
+
+  override ngOnInit(): void {
+    super.ngOnInit();
+    this.ui.archiveConfirmService = null;
+    this.ui.selectedPracticeService = null;
+    this.ui.loadPracticeCatalogue();
+  }
+
+  setStatus(status: string): void {
+    this.ui.catalogueStatusFilter = status;
+    this.ui.notifyUi();
+  }
 }
