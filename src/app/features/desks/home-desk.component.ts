@@ -21,4 +21,14 @@ export class HomeDeskComponent extends CrmDeskComponentBase {
   ) {
     super(ui, changes, cdr, route, nav, 'home');
   }
+
+  refreshHome(): void {
+    this.ui.loadMyDay();
+    this.ui.loadPracticeDashboard();
+    if (this.ui.isPracticeFirm()) {
+      this.ui.loadPracticePartnerBriefing();
+      this.ui.loadPracticeInvoices();
+      this.ui.loadPracticeComplianceCalendar();
+    }
+  }
 }

@@ -28,8 +28,10 @@ import {
   CrmContact,
   CrmPolicy,
   CrmPolicyRenewal,
+  CrmPolicyVehicle,
   CrmRenewalBoard,
   CrmTag,
+  CrmVehicle,
   EntitlementsSnapshot,
   FieldForceEmbedConfig,
   ImportPreview,
@@ -105,10 +107,60 @@ export class AppComponent implements OnInit, OnDestroy {
   leadTotalPages = 1;
   authTokenDraft = '';
   authUserDraft = '';
-  loginShopId = 'CRM-DEMO-01';
+  loginShopId = 'PRACTICE-DEMO-01';
   loginUsername = 'demo';
   loginPassword = '';
   showLogin = false;
+  /** Admin/developer chrome (tenant/shop/bootstrap/bearer). Off by default for normal users. */
+  showDeveloperTools = false;
+  /** Premium shell: collapsed desktop sidebar. */
+  sidebarCollapsed = false;
+  /** Premium shell: mobile drawer open. */
+  sidebarMobileOpen = false;
+  /** Last Ping / status diagnostic — only shown in Developer panel, never as customer flash. */
+  developerStatusLine = '';
+  firmProfileForm: {
+    name: string;
+    legalName: string;
+    firmGstin: string;
+    firmPan: string;
+    firmStateCode: string;
+    firmAddress: string;
+    addressLine1: string;
+    city: string;
+    pincode: string;
+    firmPhone: string;
+    firmEmail: string;
+    logoUrl: string;
+    bankName: string;
+    bankAccountName: string;
+    bankAccountNumber: string;
+    bankIfsc: string;
+    bankUpi: string;
+    invoiceFooter: string;
+    signatureLabel: string;
+  } = {
+    name: '',
+    legalName: '',
+    firmGstin: '',
+    firmPan: '',
+    firmStateCode: '',
+    firmAddress: '',
+    addressLine1: '',
+    city: '',
+    pincode: '',
+    firmPhone: '',
+    firmEmail: '',
+    logoUrl: '',
+    bankName: '',
+    bankAccountName: '',
+    bankAccountNumber: '',
+    bankIfsc: '',
+    bankUpi: '',
+    invoiceFooter: '',
+    signatureLabel: '',
+  };
+  firmProfile: Record<string, unknown> | null = null;
 
   workspace: Workspace | null = null;
   consultancy: ConsultancyDesk | null = null;
@@ -851,6 +903,54 @@ export class AppComponent implements OnInit, OnDestroy {
   };
   lastIssuedPolicy: CrmPolicy | null = null;
 
+  /** Motor Insurance Phase 1 — vehicle register + motor policy schedule. */
+  vehicles: CrmVehicle[] = [];
+  selectedVehicle: CrmVehicle | null = null;
+  vehicleFilterAccountId: number | null = null;
+  vehicleFilterQ = '';
+  vehicleRegWarning = '';
+  vehicleForm = {
+    registrationNumber: '',
+    accountId: null as number | null,
+    make: '',
+    model: '',
+    variant: '',
+    manufacturingYear: null as number | null,
+    vehicleClass: 'PRIVATE_CAR',
+    fuelType: '',
+    chassisNumber: '',
+    engineNumber: '',
+    rtoCode: '',
+  };
+  vehicleOwnerForm = {
+    accountId: null as number | null,
+    ownershipRole: 'REGISTERED_OWNER',
+  };
+  motorPolicies: CrmPolicy[] = [];
+  selectedMotorPolicy: CrmPolicy | null = null;
+  policyVehicles: CrmPolicyVehicle[] = [];
+  motorPolicyFilterStatus = '';
+  motorPolicyFilterAccountId: number | null = null;
+  motorPolicyFilterQ = '';
+  motorPolicyForm = {
+    accountId: null as number | null,
+    policyNumber: '',
+    productType: 'MOTOR',
+    insurerCode: '',
+    premiumAmount: null as number | null,
+    premiumFrequency: 'YEARLY',
+    startDate: '',
+    endDate: '',
+    vehicleId: null as number | null,
+    coverType: 'COMPREHENSIVE',
+    idvAmount: null as number | null,
+  };
+  policyVehicleForm = {
+    vehicleId: null as number | null,
+    coverType: 'COMPREHENSIVE',
+    idvAmount: null as number | null,
+  };
+
   importFile: File | null = null;
   importResult: ImportResult | null = null;
   assignRoundRobin = false;
@@ -902,6 +1002,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.restoreDeveloperToolsPref();
     this.updateSurveyRoute(this.router.url);
     this.routeSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
@@ -932,7 +1033,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.bootstrapSession();
     } else {
       this.showLogin = true;
-      this.message = 'Sign in required — use Auth login (gateway rejects CRM APIs without JWT)';
+      this.message = 'Sign in to open your practice dashboard';
     }
     window.addEventListener('online', () => (this.offlineReady = true));
     window.addEventListener('offline', () => (this.offlineReady = false));
@@ -988,6 +1089,15 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (m === 'commission') {
       return 'commission';
+    }
+    if (m === 'motorDashboard') {
+      return 'motorDashboard';
+    }
+    if (m === 'vehicles') {
+      return 'vehicles';
+    }
+    if (m === 'motorPolicies' || m === 'motorQuotes' || m === 'motorClaims') {
+      return 'motorPolicies';
     }
     return null;
   }
@@ -1128,6 +1238,10 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadPracticeDashboard();
       if (this.isPracticeFirm()) {
         this.loadPracticePartnerBriefing();
+        this.loadPracticeComplianceCalendar();
+        this.invoiceFilterStatus = '';
+        this.loadPracticeInvoices();
+        this.loadPracticeNotifications();
       }
     } else if (m === 'deals') {
       if (!covered.has('opps')) {
@@ -1261,6 +1375,19 @@ export class AppComponent implements OnInit, OnDestroy {
       this.loadCommissionRules();
       this.loadCommissionEntries();
       this.loadInsuranceSummary();
+    } else if (m === 'vehicles') {
+      this.loadVehicles();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'motorPolicies') {
+      this.loadMotorPolicies();
+      this.loadVehicles();
+      if (!this.accounts.length) {
+        this.loadAccounts();
+      }
+    } else if (m === 'motorDashboard' || m === 'motorQuotes' || m === 'motorClaims') {
+      /* stub / landing — no fake KPI fetch */
     } else if (m === 'enterprise') {
       this.loadEnterprise();
       this.loadDuplicateRules();
@@ -1341,19 +1468,154 @@ export class AppComponent implements OnInit, OnDestroy {
         this.tenant.setShopId(shop);
         this.loginPassword = '';
         this.showLogin = false;
-        this.message = `Logged in as ${res.username} (${res.role})`;
+        this.message = `Logged in as ${res.username}`;
         this.error = '';
         this.bootstrapSession();
         this.refreshStatus();
         if (this.isClientPortalUser()) {
           void this.router.navigate(['/portal']);
+        } else {
+          void this.router.navigate(['/home']);
         }
+        window.setTimeout(() => {
+          if (this.message.startsWith('Logged in as ')) {
+            this.message = '';
+            this.uiChange.notify();
+          }
+        }, 2500);
       },
       error: (err) => {
         this.busy = false;
         this.setError(err, 'Login failed — is auth-service up?');
       },
     });
+  }
+
+  toggleDeveloperTools(): void {
+    this.showDeveloperTools = !this.showDeveloperTools;
+    try {
+      localStorage.setItem('sf.crm.showDeveloperTools', this.showDeveloperTools ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+    this.uiChange.notify();
+  }
+
+  private restoreDeveloperToolsPref(): void {
+    try {
+      this.showDeveloperTools = localStorage.getItem('sf.crm.showDeveloperTools') === '1';
+      this.sidebarCollapsed = localStorage.getItem('sf.crm.sidebarCollapsed') === '1';
+    } catch {
+      this.showDeveloperTools = false;
+      this.sidebarCollapsed = false;
+    }
+  }
+
+  toggleSidebarCollapsed(): void {
+    this.sidebarCollapsed = !this.sidebarCollapsed;
+    try {
+      localStorage.setItem('sf.crm.sidebarCollapsed', this.sidebarCollapsed ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+    this.uiChange.notify();
+  }
+
+  toggleMobileSidebar(): void {
+    this.sidebarMobileOpen = !this.sidebarMobileOpen;
+    this.uiChange.notify();
+  }
+
+  toggleHeaderMenu(): void {
+    if (typeof window !== 'undefined' && window.innerWidth <= 900) {
+      this.toggleMobileSidebar();
+      return;
+    }
+    this.toggleSidebarCollapsed();
+  }
+
+  closeMobileSidebar(): void {
+    if (!this.sidebarMobileOpen) {
+      return;
+    }
+    this.sidebarMobileOpen = false;
+    this.uiChange.notify();
+  }
+
+  get pageTitle(): string {
+    const m = this.module;
+    if (m === 'home') {
+      return this.isPracticeFirm() ? 'Dashboard' : 'My Day';
+    }
+    if (m === 'accounts') {
+      return this.isPracticeFirm() ? 'Clients' : 'Accounts';
+    }
+    const titles: Partial<Record<CrmModuleId, string>> = {
+      leads: 'Leads',
+      deals: 'Deals',
+      quotes: 'Quotes',
+      insights: 'Reports & Analytics',
+      catalogue: 'Catalogue',
+      proposals: 'Proposals',
+      work: 'Work Management',
+      compliance: 'Compliance',
+      documents: 'Documents',
+      finance: 'Billing & Invoices',
+      mis: 'Finance',
+      portal: 'Client portal',
+      advanced: 'Firm settings',
+      campaigns: 'Campaigns',
+      cases: 'Cases',
+      policies: 'Policies',
+      renewals: 'Renewals',
+      commission: 'Commission',
+      motorDashboard: 'Motor Dashboard',
+      vehicles: 'Vehicle Register',
+      motorPolicies: 'Insurance Policies',
+      motorQuotes: 'Quotes',
+      motorClaims: 'Claims',
+      ops: 'Ops',
+      enterprise: 'AI / Enterprise',
+    };
+    return titles[m] || 'SugamFlow CRM';
+  }
+
+  get pageCrumb(): string {
+    if (!this.workspace) {
+      return this.isPracticeFirm() ? 'Practice workspace' : 'CRM workspace';
+    }
+    const kind = this.isPracticeFirm() ? 'CA / CS Practice' : this.workspace.templateCode || 'Workspace';
+    return `${this.workspace.name} · ${kind}`;
+  }
+
+  dashboardGreeting(): string {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    return `${part}, Welcome to SugamFlow`;
+  }
+
+  sessionDisplayName(): string {
+    return this.auth.getUsername() || this.authUserDraft || this.loginUsername || 'User';
+  }
+
+  sessionInitials(): string {
+    const name = this.sessionDisplayName().trim();
+    if (!name) {
+      return 'SF';
+    }
+    const parts = name.split(/[\s._-]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  }
+
+  unreadNotificationCount(): number {
+    const summary = this.practiceNotificationSummary;
+    if (summary && summary['unreadCount'] != null) {
+      return Number(summary['unreadCount']) || 0;
+    }
+    return (this.practiceNotifications || []).filter((n) => !n['readAt'] && n['status'] !== 'READ').length;
   }
 
   logout(): void {
@@ -1373,14 +1635,18 @@ export class AppComponent implements OnInit, OnDestroy {
         this.orderEnabled = !!s.orderEnabled;
         this.orderProductMapped = !!s.orderProductMapped;
         this.aiProviderLabel = s.aiProvider || '';
-        this.message =
+        this.developerStatusLine =
           `${s.service} phase ${s.phase}` +
           (s.convertEnabled ? ' · convert on' : ' · convert off') +
           (s.orderEnabled ? ' · order on' : ' · order off') +
           (s.ctiEnabled ? ' · CTI on' : ' · CTI off') +
           (s.aiProvider ? ` · AI ${s.aiProvider}` : '') +
           (s.inboundSigningEnabled ? ' · inbound signing on' : ' · inbound signing off');
+        if (this.showDeveloperTools) {
+          this.message = this.developerStatusLine;
+        }
         this.error = '';
+        this.uiChange.notify();
       },
       error: (err) => this.setError(err, 'Status check failed — is crm-service on :8095?'),
     });
@@ -1496,9 +1762,19 @@ export class AppComponent implements OnInit, OnDestroy {
   loadCurrentWorkspace(): void {
     this.api.currentWorkspace().subscribe({
       next: (ws) => {
+        const wasPractice = this.isPracticeFirm();
         this.workspace = ws;
         this.templateCode = ws.templateCode || this.templateCode;
         this.loadPipelinesAndStages(ws.defaultPipelineId);
+        // applyModule may have run before workspace arrived — reload practice home bindings once firm type is known.
+        if (this.isPracticeFirm() && this.module === 'home' && !wasPractice) {
+          this.loadPracticePartnerBriefing();
+          this.loadPracticeComplianceCalendar();
+          this.invoiceFilterStatus = '';
+          this.loadPracticeInvoices();
+          this.loadPracticeNotifications();
+        }
+        this.uiChange.notify();
       },
       error: () => {
         /* no workspace yet */
@@ -4032,6 +4308,98 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadPracticeAiProposals();
     this.loadPracticeIntegrations();
     this.loadPracticeAudit();
+    this.loadFirmProfile();
+  }
+
+  loadFirmProfile(): void {
+    this.api.practiceFirm().subscribe({
+      next: (firm) => {
+        this.firmProfile = firm || null;
+        this.firmProfileForm = {
+          name: String(firm?.['name'] || ''),
+          legalName: String(firm?.['legalName'] || firm?.['name'] || ''),
+          firmGstin: String(firm?.['firmGstin'] || ''),
+          firmPan: String(firm?.['firmPan'] || ''),
+          firmStateCode: String(firm?.['firmStateCode'] || ''),
+          firmAddress: String(firm?.['firmAddress'] || ''),
+          addressLine1: String(firm?.['addressLine1'] || ''),
+          city: String(firm?.['city'] || ''),
+          pincode: String(firm?.['pincode'] || ''),
+          firmPhone: String(firm?.['firmPhone'] || ''),
+          firmEmail: String(firm?.['firmEmail'] || ''),
+          logoUrl: String(firm?.['logoUrl'] || ''),
+          bankName: String(firm?.['bankName'] || ''),
+          bankAccountName: String(firm?.['bankAccountName'] || ''),
+          bankAccountNumber: String(firm?.['bankAccountNumber'] || ''),
+          bankIfsc: String(firm?.['bankIfsc'] || ''),
+          bankUpi: String(firm?.['bankUpi'] || ''),
+          invoiceFooter: String(firm?.['invoiceFooter'] || ''),
+          signatureLabel: String(firm?.['signatureLabel'] || ''),
+        };
+        this.uiChange.notify();
+      },
+      error: () => {
+        this.firmProfile = null;
+      },
+    });
+  }
+
+  saveFirmProfile(): void {
+    const body: Record<string, unknown> = {};
+    const f = this.firmProfileForm;
+    const put = (key: string, val: string) => {
+      const t = (val || '').trim();
+      body[key] = t;
+    };
+    put('name', f.name || f.legalName);
+    put('legalName', f.legalName || f.name);
+    put('firmGstin', f.firmGstin);
+    put('firmPan', f.firmPan);
+    put('firmStateCode', f.firmStateCode);
+    put('firmAddress', f.firmAddress);
+    put('addressLine1', f.addressLine1);
+    put('city', f.city);
+    put('pincode', f.pincode);
+    put('firmPhone', f.firmPhone);
+    put('firmEmail', f.firmEmail);
+    put('logoUrl', f.logoUrl);
+    put('bankName', f.bankName);
+    put('bankAccountName', f.bankAccountName);
+    put('bankAccountNumber', f.bankAccountNumber);
+    put('bankIfsc', f.bankIfsc);
+    put('bankUpi', f.bankUpi);
+    put('invoiceFooter', f.invoiceFooter);
+    put('signatureLabel', f.signatureLabel);
+    this.busy = true;
+    this.api.updatePracticeFirm(body).subscribe({
+      next: (firm) => {
+        this.busy = false;
+        this.firmProfile = firm || null;
+        this.message = 'Firm letterhead saved — used on tax invoices';
+        this.error = '';
+        this.bootstrapSession();
+        this.uiChange.notify();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Save firm profile failed');
+      },
+    });
+  }
+
+  outstandingInvoices(): Record<string, unknown>[] {
+    return (this.practiceInvoices || [])
+      .filter((inv) => {
+        const status = String(inv['status'] || '');
+        const outstanding = Number(inv['outstandingAmount'] || 0);
+        return outstanding > 0 && status !== 'CANCELLED' && status !== 'DRAFT' && status !== 'PAID';
+      })
+      .slice(0, 8);
+  }
+
+  upcomingComplianceEvents(): Record<string, unknown>[] {
+    const events = this.practiceComplianceEvents || [];
+    return events.slice(0, 8);
   }
 
   loadPracticeBranches(): void {
@@ -7525,6 +7893,401 @@ export class AppComponent implements OnInit, OnDestroy {
     const v = block[key];
     const n = typeof v === 'number' ? v : Number(v);
     return Number.isFinite(n) ? n : 0;
+  }
+
+  // —— Motor Insurance Phase 1 ——
+  loadVehicles(): void {
+    if (!this.can('vehicles')) {
+      this.vehicles = [];
+      return;
+    }
+    this.api
+      .listVehicles({
+        accountId: this.vehicleFilterAccountId ?? undefined,
+        q: this.vehicleFilterQ || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          this.vehicles = rows || [];
+          this.touchUi();
+        },
+        error: (err) => this.setError(err, 'Vehicles failed to load'),
+      });
+  }
+
+  onVehicleRegDraftChange(): void {
+    this.vehicleRegWarning = '';
+    this.touchUi();
+  }
+
+  checkVehicleRegistration(): void {
+    const reg = (this.vehicleForm.registrationNumber || '').trim();
+    if (!reg || !this.can('vehicles')) {
+      this.vehicleRegWarning = '';
+      return;
+    }
+    this.api.checkVehicleRegistration(reg).subscribe({
+      next: (check) => {
+        this.vehicleRegWarning = check?.exists ? check.warning || 'Registration already exists' : '';
+        this.touchUi();
+      },
+      error: () => {
+        this.vehicleRegWarning = '';
+      },
+    });
+  }
+
+  createVehicle(): void {
+    if (!this.can('vehicles')) {
+      this.error = this.upgradeHint('Motor vehicles');
+      return;
+    }
+    if (!this.vehicleForm.registrationNumber.trim()) {
+      this.error = 'Registration is required';
+      return;
+    }
+    if (this.vehicleForm.accountId == null) {
+      this.error = 'Customer account id is required';
+      return;
+    }
+    if (this.vehicleRegWarning) {
+      this.error = this.vehicleRegWarning;
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const body: Record<string, unknown> = {
+      registrationNumber: this.vehicleForm.registrationNumber.trim(),
+      accountId: this.vehicleForm.accountId,
+      vehicleClass: this.vehicleForm.vehicleClass || 'PRIVATE_CAR',
+    };
+    if (this.vehicleForm.make.trim()) {
+      body['make'] = this.vehicleForm.make.trim();
+    }
+    if (this.vehicleForm.model.trim()) {
+      body['model'] = this.vehicleForm.model.trim();
+    }
+    if (this.vehicleForm.variant.trim()) {
+      body['variant'] = this.vehicleForm.variant.trim();
+    }
+    if (this.vehicleForm.manufacturingYear != null) {
+      body['manufacturingYear'] = this.vehicleForm.manufacturingYear;
+    }
+    if (this.vehicleForm.fuelType.trim()) {
+      body['fuelType'] = this.vehicleForm.fuelType.trim();
+    }
+    if (this.vehicleForm.chassisNumber.trim()) {
+      body['chassisNumber'] = this.vehicleForm.chassisNumber.trim();
+    }
+    if (this.vehicleForm.engineNumber.trim()) {
+      body['engineNumber'] = this.vehicleForm.engineNumber.trim();
+    }
+    if (this.vehicleForm.rtoCode.trim()) {
+      body['rtoCode'] = this.vehicleForm.rtoCode.trim();
+    }
+    this.api.createVehicle(body).subscribe({
+      next: (created) => {
+        this.busy = false;
+        this.message = `Vehicle #${created.id} registered`;
+        this.vehicleForm = {
+          registrationNumber: '',
+          accountId: this.vehicleForm.accountId,
+          make: '',
+          model: '',
+          variant: '',
+          manufacturingYear: null,
+          vehicleClass: 'PRIVATE_CAR',
+          fuelType: '',
+          chassisNumber: '',
+          engineNumber: '',
+          rtoCode: '',
+        };
+        this.vehicleRegWarning = '';
+        this.loadVehicles();
+        if (created?.id) {
+          this.selectVehicle(created);
+        }
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create vehicle failed');
+      },
+    });
+  }
+
+  selectVehicle(v: CrmVehicle): void {
+    this.selectedVehicle = v;
+    this.api.getVehicle(v.id).subscribe({
+      next: (full) => {
+        this.selectedVehicle = full;
+        this.touchUi();
+      },
+      error: () => this.touchUi(),
+    });
+  }
+
+  addVehicleOwner(): void {
+    if (!this.selectedVehicle) {
+      this.error = 'Select a vehicle first';
+      return;
+    }
+    if (this.vehicleOwnerForm.accountId == null) {
+      this.error = 'Account id is required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .addVehicleOwner(this.selectedVehicle.id, {
+        accountId: this.vehicleOwnerForm.accountId,
+        ownershipRole: this.vehicleOwnerForm.ownershipRole || 'REGISTERED_OWNER',
+        isPrimary: true,
+      })
+      .subscribe({
+        next: () => {
+          this.busy = false;
+          this.message = 'Customer linked to vehicle';
+          this.selectVehicle(this.selectedVehicle!);
+          this.loadVehicles();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Link customer failed');
+        },
+      });
+  }
+
+  endVehicleOwner(ownershipId: number): void {
+    if (!this.selectedVehicle) {
+      return;
+    }
+    this.api.endVehicleOwner(this.selectedVehicle.id, ownershipId).subscribe({
+      next: () => {
+        this.message = 'Ownership ended';
+        this.selectVehicle(this.selectedVehicle!);
+        this.loadVehicles();
+      },
+      error: (err) => this.setError(err, 'End ownership failed'),
+    });
+  }
+
+  deleteVehicle(id: number): void {
+    if (!confirm(`Soft-delete vehicle #${id}?`)) {
+      return;
+    }
+    this.api.deleteVehicle(id).subscribe({
+      next: () => {
+        this.message = `Vehicle #${id} deleted`;
+        if (this.selectedVehicle?.id === id) {
+          this.selectedVehicle = null;
+        }
+        this.loadVehicles();
+      },
+      error: (err) => this.setError(err, 'Delete vehicle failed'),
+    });
+  }
+
+  loadMotorPolicies(): void {
+    if (!this.can('motorPolicies') && !this.can('policies')) {
+      this.motorPolicies = [];
+      return;
+    }
+    this.api
+      .listPolicies({
+        status: this.motorPolicyFilterStatus || undefined,
+        accountId: this.motorPolicyFilterAccountId ?? undefined,
+        q: this.motorPolicyFilterQ || undefined,
+      })
+      .subscribe({
+        next: (rows) => {
+          const all = rows || [];
+          this.motorPolicies = all.filter((p) => {
+            const t = (p.productType || '').toUpperCase();
+            return t === 'MOTOR' || t === 'MOTOR_FLEET' || t.startsWith('MOTOR');
+          });
+          this.touchUi();
+        },
+        error: (err) => this.setError(err, 'Motor policies failed to load'),
+      });
+  }
+
+  createMotorPolicy(): void {
+    if (!this.can('motorPolicies') && !this.can('policies')) {
+      this.error = this.upgradeHint('Motor policies');
+      return;
+    }
+    if (this.motorPolicyForm.accountId == null) {
+      this.error = 'Account id is required';
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    const body: Record<string, unknown> = {
+      accountId: this.motorPolicyForm.accountId,
+      productType: this.motorPolicyForm.productType || 'MOTOR',
+      premiumFrequency: this.motorPolicyForm.premiumFrequency || 'YEARLY',
+    };
+    if (this.motorPolicyForm.policyNumber.trim()) {
+      body['policyNumber'] = this.motorPolicyForm.policyNumber.trim();
+    }
+    if (this.motorPolicyForm.insurerCode.trim()) {
+      body['insurerCode'] = this.motorPolicyForm.insurerCode.trim();
+    }
+    if (this.motorPolicyForm.premiumAmount != null) {
+      body['premiumAmount'] = this.motorPolicyForm.premiumAmount;
+    }
+    if (this.motorPolicyForm.startDate) {
+      body['startDate'] = this.motorPolicyForm.startDate;
+    }
+    if (this.motorPolicyForm.endDate) {
+      body['endDate'] = this.motorPolicyForm.endDate;
+    }
+    this.api.createPolicy(body).subscribe({
+      next: (created) => {
+        const vehicleId = this.motorPolicyForm.vehicleId;
+        const finish = () => {
+          this.busy = false;
+          this.message = `Motor policy #${created.id} created`;
+          this.motorPolicyForm = {
+            accountId: this.motorPolicyForm.accountId,
+            policyNumber: '',
+            productType: 'MOTOR',
+            insurerCode: '',
+            premiumAmount: null,
+            premiumFrequency: 'YEARLY',
+            startDate: '',
+            endDate: '',
+            vehicleId: null,
+            coverType: 'COMPREHENSIVE',
+            idvAmount: null,
+          };
+          this.loadMotorPolicies();
+          this.selectMotorPolicy(created);
+        };
+        if (vehicleId != null) {
+          this.api
+            .attachPolicyVehicle(created.id, {
+              vehicleId,
+              coverType: this.motorPolicyForm.coverType || 'COMPREHENSIVE',
+              idvAmount: this.motorPolicyForm.idvAmount,
+            })
+            .subscribe({
+              next: () => finish(),
+              error: (err) => {
+                this.busy = false;
+                this.setError(err, 'Policy created but vehicle attach failed');
+                this.loadMotorPolicies();
+              },
+            });
+        } else {
+          finish();
+        }
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Create motor policy failed');
+      },
+    });
+  }
+
+  selectMotorPolicy(p: CrmPolicy): void {
+    this.selectedMotorPolicy = p;
+    this.loadPolicyVehicles(p.id);
+  }
+
+  activateMotorPolicy(p: CrmPolicy): void {
+    this.busy = true;
+    this.api.activatePolicy(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Policy #${p.id} activated`;
+        this.loadMotorPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Activate policy failed');
+      },
+    });
+  }
+
+  deleteMotorPolicy(p: CrmPolicy): void {
+    if (!confirm(`Soft-delete motor policy #${p.id}?`)) {
+      return;
+    }
+    this.busy = true;
+    this.api.deletePolicy(p.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `Policy #${p.id} deleted`;
+        if (this.selectedMotorPolicy?.id === p.id) {
+          this.selectedMotorPolicy = null;
+          this.policyVehicles = [];
+        }
+        this.loadMotorPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Delete policy failed');
+      },
+    });
+  }
+
+  loadPolicyVehicles(policyId: number): void {
+    this.api.listPolicyVehicles(policyId).subscribe({
+      next: (rows) => {
+        this.policyVehicles = rows || [];
+        this.touchUi();
+      },
+      error: (err) => this.setError(err, 'Policy schedule failed to load'),
+    });
+  }
+
+  attachPolicyVehicle(): void {
+    if (!this.selectedMotorPolicy) {
+      this.error = 'Select a motor policy first';
+      return;
+    }
+    if (this.policyVehicleForm.vehicleId == null) {
+      this.error = 'Vehicle id is required';
+      return;
+    }
+    this.busy = true;
+    const body: Record<string, unknown> = {
+      vehicleId: this.policyVehicleForm.vehicleId,
+      coverType: this.policyVehicleForm.coverType || 'COMPREHENSIVE',
+    };
+    if (this.policyVehicleForm.idvAmount != null) {
+      body['idvAmount'] = this.policyVehicleForm.idvAmount;
+    }
+    this.api.attachPolicyVehicle(this.selectedMotorPolicy.id, body).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = 'Vehicle added to schedule';
+        this.policyVehicleForm = {
+          vehicleId: null,
+          coverType: 'COMPREHENSIVE',
+          idvAmount: null,
+        };
+        this.loadPolicyVehicles(this.selectedMotorPolicy!.id);
+        this.loadMotorPolicies();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Attach vehicle failed');
+      },
+    });
+  }
+
+  detachPolicyVehicle(linkId: number): void {
+    if (!this.selectedMotorPolicy) {
+      return;
+    }
+    this.api.detachPolicyVehicle(this.selectedMotorPolicy.id, linkId).subscribe({
+      next: () => {
+        this.message = 'Vehicle removed from schedule';
+        this.loadPolicyVehicles(this.selectedMotorPolicy!.id);
+      },
+      error: (err) => this.setError(err, 'Detach vehicle failed'),
+    });
   }
 
   openIssuePolicy(): void {

@@ -1,0 +1,169 @@
+<div class="grid-2">
+  <section class="panel">
+    <h2>Register vehicle</h2>
+    <p class="hint">
+      One customer can own many vehicles. Registration is unique per tenant — duplicate warning before save.
+    </p>
+    <form class="form" (ngSubmit)="ui.createVehicle()">
+      <label>
+        Registration *
+        <input
+          required
+          [(ngModel)]="ui.vehicleForm.registrationNumber"
+          name="vehReg"
+          placeholder="MH-12-AB-1234"
+          (blur)="ui.checkVehicleRegistration()"
+          (ngModelChange)="ui.onVehicleRegDraftChange()"
+        />
+      </label>
+      <p class="flash err" *ngIf="ui.vehicleRegWarning" style="margin-top: 0.35rem">
+        {{ ui.vehicleRegWarning }}
+      </p>
+      <label>
+        Customer account id *
+        <input type="number" required [(ngModel)]="ui.vehicleForm.accountId" name="vehAcct" />
+      </label>
+      <div class="row wrap">
+        <label>Make <input [(ngModel)]="ui.vehicleForm.make" name="vehMake" placeholder="Maruti" /></label>
+        <label>Model <input [(ngModel)]="ui.vehicleForm.model" name="vehModel" placeholder="Swift" /></label>
+        <label>Variant <input [(ngModel)]="ui.vehicleForm.variant" name="vehVariant" /></label>
+      </div>
+      <div class="row wrap">
+        <label>Year <input type="number" [(ngModel)]="ui.vehicleForm.manufacturingYear" name="vehYear" /></label>
+        <label>
+          Class
+          <select [(ngModel)]="ui.vehicleForm.vehicleClass" name="vehClass">
+            <option value="PRIVATE_CAR">PRIVATE_CAR</option>
+            <option value="TWO_WHEELER">TWO_WHEELER</option>
+            <option value="COMMERCIAL">COMMERCIAL</option>
+            <option value="GCV">GCV</option>
+            <option value="PCV">PCV</option>
+            <option value="OTHER">OTHER</option>
+          </select>
+        </label>
+        <label>
+          Fuel
+          <select [(ngModel)]="ui.vehicleForm.fuelType" name="vehFuel">
+            <option value="">—</option>
+            <option value="PETROL">PETROL</option>
+            <option value="DIESEL">DIESEL</option>
+            <option value="CNG">CNG</option>
+            <option value="ELECTRIC">ELECTRIC</option>
+            <option value="HYBRID">HYBRID</option>
+            <option value="OTHER">OTHER</option>
+          </select>
+        </label>
+      </div>
+      <div class="row wrap">
+        <label>Chassis <input [(ngModel)]="ui.vehicleForm.chassisNumber" name="vehChassis" /></label>
+        <label>Engine <input [(ngModel)]="ui.vehicleForm.engineNumber" name="vehEngine" /></label>
+        <label>RTO <input [(ngModel)]="ui.vehicleForm.rtoCode" name="vehRto" placeholder="MH12" /></label>
+      </div>
+      <button type="submit" class="btn primary" [disabled]="ui.busy || !!ui.vehicleRegWarning">Save vehicle</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Filters</h2>
+    <div class="row wrap">
+      <input
+        type="number"
+        [(ngModel)]="ui.vehicleFilterAccountId"
+        name="vehFilterAcct"
+        placeholder="Account id"
+        (keyup.enter)="ui.loadVehicles()"
+      />
+      <input
+        [(ngModel)]="ui.vehicleFilterQ"
+        name="vehFilterQ"
+        placeholder="Search reg / make / model"
+        (keyup.enter)="ui.loadVehicles()"
+      />
+      <button type="button" class="btn" (click)="ui.loadVehicles()">Refresh</button>
+    </div>
+    <p class="hint" style="margin-top: 0.75rem; margin-bottom: 0">
+      Tip: pick a customer from Accounts, copy their id, then register each car against that account.
+    </p>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Vehicle register</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Id</th>
+          <th>Registration</th>
+          <th>Make / model</th>
+          <th>Class</th>
+          <th>Customer</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let v of ui.vehicles; trackBy: ui.trackById">
+          <td>{{ v.id }}</td>
+          <td>{{ v.registrationDisplay || v.registrationNumber }}</td>
+          <td>{{ v.make || '—' }} {{ v.model || '' }}</td>
+          <td>{{ v.vehicleClass || '—' }}</td>
+          <td>{{ v.primaryAccountId ?? '—' }}</td>
+          <td class="row wrap">
+            <button type="button" class="btn ghost" (click)="ui.selectVehicle(v)">Schedule</button>
+            <button type="button" class="btn ghost" (click)="ui.deleteVehicle(v.id)">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="!ui.vehicles.length">
+          <td colspan="6" class="muted">No vehicles yet for this tenant.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" *ngIf="ui.selectedVehicle as sel">
+  <div class="row between wrap">
+    <h2>Selected · {{ sel.registrationDisplay || sel.registrationNumber }}</h2>
+    <button type="button" class="btn ghost" (click)="ui.selectedVehicle = null; ui.policyVehicles = []; ui.notifyUi()">
+      Clear
+    </button>
+  </div>
+  <p class="hint">
+    {{ sel.make || '' }} {{ sel.model || '' }} · owners
+    {{ sel.currentOwners?.length || 0 }} current /
+    {{ sel.ownerHistory?.length || 0 }} history
+  </p>
+  <div class="row wrap" style="margin-top: 0.5rem">
+    <input type="number" [(ngModel)]="ui.vehicleOwnerForm.accountId" name="ownAcct" placeholder="Account id" />
+    <select [(ngModel)]="ui.vehicleOwnerForm.ownershipRole" name="ownRole">
+      <option value="REGISTERED_OWNER">REGISTERED_OWNER</option>
+      <option value="FINANCER">FINANCER</option>
+      <option value="USER">USER</option>
+    </select>
+    <button type="button" class="btn" (click)="ui.addVehicleOwner()">Link customer</button>
+  </div>
+  <div class="table-wrap" style="margin-top: 0.75rem" *ngIf="sel.currentOwners?.length">
+    <table>
+      <thead>
+        <tr>
+          <th>Ownership id</th>
+          <th>Account</th>
+          <th>Role</th>
+          <th>From</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let o of sel.currentOwners">
+          <td>{{ o.id }}</td>
+          <td>{{ o.accountId }}</td>
+          <td>{{ o.ownershipRole }}</td>
+          <td>{{ o.effectiveFrom || '—' }}</td>
+          <td>
+            <button type="button" class="btn ghost" (click)="ui.endVehicleOwner(o.id)">End</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>

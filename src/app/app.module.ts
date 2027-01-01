@@ -50,6 +50,10 @@ import { MisTimesheetFormDeskComponent } from './features/desks/mis-timesheet-fo
 import { PortalDeskComponent } from './features/desks/portal-desk.component';
 import { AdvancedDeskComponent } from './features/desks/advanced-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
+import { MotorDashboardDeskComponent } from './features/desks/motor-dashboard-desk.component';
+import { VehiclesDeskComponent } from './features/desks/vehicles-desk.component';
+import { MotorPoliciesDeskComponent } from './features/desks/motor-policies-desk.component';
+import { MotorStubDeskComponent } from './features/desks/motor-stub-desk.component';
 import { PublicCsatComponent } from './features/public/public-csat.component';
 
 @NgModule({
@@ -96,6 +100,10 @@ import { PublicCsatComponent } from './features/public/public-csat.component';
     PoliciesDeskComponent,
     RenewalsDeskComponent,
     CommissionDeskComponent,
+    MotorDashboardDeskComponent,
+    VehiclesDeskComponent,
+    MotorPoliciesDeskComponent,
+    MotorStubDeskComponent,
     OpsDeskComponent,
     EnterpriseDeskComponent,
     PublicCsatComponent,

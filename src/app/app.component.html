@@ -1,15 +1,32 @@
-<app-crm-chrome *ngIf="!surveyActive"></app-crm-chrome>
-
-<main
-  class="layout"
-  [class.drawer-open]="!surveyActive && (!!selectedLead || !!selectedOpp || (!useClient360Page && module === 'accounts' && !!selectedAccount))"
+<div
+  *ngIf="!surveyActive; else surveyOnly"
+  class="app-shell"
+  [class.sidebar-collapsed]="sidebarCollapsed"
+  [class.sidebar-mobile-open]="sidebarMobileOpen"
 >
-  <p class="flash ok" *ngIf="!surveyActive && message">{{ message }}</p>
-  <p class="flash err" *ngIf="!surveyActive && error">{{ error }}</p>
+  <div class="sidebar-backdrop" (click)="closeMobileSidebar()" aria-hidden="true"></div>
 
-  <app-crm-workspace-bar *ngIf="!surveyActive"></app-crm-workspace-bar>
+  <app-crm-workspace-bar></app-crm-workspace-bar>
 
-  <router-outlet></router-outlet>
-</main>
+  <div class="app-shell-main">
+    <app-crm-chrome></app-crm-chrome>
+
+    <main
+      class="app-content layout"
+      [class.drawer-open]="!!selectedLead || !!selectedOpp || (!useClient360Page && module === 'accounts' && !!selectedAccount)"
+    >
+      <p class="flash ok" *ngIf="message">{{ message }}</p>
+      <p class="flash err" *ngIf="error">{{ error }}</p>
+
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>
+
+<ng-template #surveyOnly>
+  <div class="app-shell survey-mode">
+    <router-outlet></router-outlet>
+  </div>
+</ng-template>
 
 <app-crm-drawers *ngIf="!surveyActive"></app-crm-drawers>

@@ -10,6 +10,9 @@ import { CrmUiChangeService } from '../core/crm-ui-change.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CrmChromeComponent implements OnInit, OnDestroy {
+  profileOpen = false;
+  notifOpen = false;
+
   private sub: Subscription | null = null;
 
   constructor(
@@ -24,5 +27,28 @@ export class CrmChromeComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
+  }
+
+  toggleProfile(): void {
+    this.profileOpen = !this.profileOpen;
+    if (this.profileOpen) {
+      this.notifOpen = false;
+    }
+    this.cdr.markForCheck();
+  }
+
+  toggleNotif(): void {
+    this.notifOpen = !this.notifOpen;
+    if (this.notifOpen) {
+      this.profileOpen = false;
+      if (this.ui.isPracticeFirm()) {
+        this.ui.loadPracticeNotifications();
+      }
+    }
+    this.cdr.markForCheck();
+  }
+
+  goAdvanced(): void {
+    this.ui.setModule('advanced');
   }
 }
