@@ -1,7 +1,7 @@
 /* Minimal installable shell + offline fallback for CRM UI.
  * Navigations must NEVER serve a cached error (e.g. old gateway 401 for /accounts/:id).
  */
-const CACHE = 'crm-ui-shell-v6';
+const CACHE = 'crm-ui-shell-v8';
 const SHELL = [
   '/',
   '/index.html',

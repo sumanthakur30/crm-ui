@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
 import { CrmUiChangeService } from './core/crm-ui-change.service';
 import { CRM_UI } from './core/crm-ui.token';
 import { Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { CrmApiService } from './core/crm-api.service';
@@ -24,6 +24,7 @@ import {
   CrmCase,
   CrmCommissionEntry,
   CrmCommissionRule,
+  ConsultancyDesk,
   CrmContact,
   CrmPolicy,
   CrmPolicyRenewal,
@@ -31,9 +32,14 @@ import {
   CrmTag,
   EntitlementsSnapshot,
   FieldForceEmbedConfig,
+  ImportPreview,
   ImportResult,
   InsuranceSummary,
+  IntegrationCard,
   Lead,
+  MetaDesk,
+  MetaField,
+  WebForm,
   Opportunity,
   Pipeline,
   PracticeDashboard,
@@ -56,6 +62,10 @@ export interface DealKanbanColumn {
   opps: Opportunity[];
 }
 
+type BootLoader = 'leads' | 'opps' | 'accounts' | 'campaigns';
+
+const BOOT_DEDUPE_MS = 5000;
+
 @Component({
   selector: 'app-root',
   templateUrl: './app.component.html',
@@ -69,6 +79,7 @@ export interface DealKanbanColumn {
 export class AppComponent implements OnInit, OnDestroy {
   title = 'SugamFlow CRM';
   module: CrmModuleId = 'home';
+  private bootLoads: { at: number; covered: Set<BootLoader> } | null = null;
   private navSub: Subscription | null = null;
   private routeSub: Subscription | null = null;
   /** Hide CRM chrome on token CSAT survey route. */
@@ -87,8 +98,11 @@ export class AppComponent implements OnInit, OnDestroy {
   inboundSigningEnabled = false;
   lastConvert: Record<string, unknown> | null = null;
   templateCode = 'RETAIL';
-  templates: string[] = ['GENERIC', 'EDUCATION', 'RETAIL', 'MEDICAL_DISTRIBUTOR'];
+  templates: string[] = ['GENERIC', 'EDUCATION', 'ADMISSION_CONSULTANCY', 'RETAIL', 'MEDICAL_DISTRIBUTOR'];
   searchQ = '';
+  leadPage = 0;
+  leadPageSize = 50;
+  leadTotalPages = 1;
   authTokenDraft = '';
   authUserDraft = '';
   loginShopId = 'CRM-DEMO-01';
@@ -97,6 +111,26 @@ export class AppComponent implements OnInit, OnDestroy {
   showLogin = false;
 
   workspace: Workspace | null = null;
+  consultancy: ConsultancyDesk | null = null;
+  consultancyForms = {
+    institution: { code: '', name: '' },
+    course: { code: '', name: '', category: '' },
+    session: { code: '', name: '' },
+    consultant: { code: '', name: '', phone: '', city: '' },
+    offer: { institutionId: null as number | null, courseId: null as number | null, sessionId: null as number | null, feeAmount: null as number | null },
+    placement: {
+      leadId: null as number | null,
+      institutionId: null as number | null,
+      courseId: null as number | null,
+      sessionId: null as number | null,
+      consultantId: null as number | null,
+    },
+    txn: { placementId: null as number | null, ledger: 'STUDENT_FEE', txnKind: 'RECEIPT', amount: null as number | null, referenceNo: '', note: '' },
+    agreement: { party: 'INSTITUTION', method: 'PERCENT', rate: null as number | null, baseKind: 'FEE', triggerCode: 'ADMISSION', effectiveFrom: '' },
+    rule: { sourceCode: '', courseCode: '', city: '', ownerUserId: '' },
+    enrolmentNo: '',
+    cancelReason: '',
+  };
   pipelines: Pipeline[] = [];
   stages: Stage[] = [];
   dealStages: Stage[] = [];
@@ -110,9 +144,6 @@ export class AppComponent implements OnInit, OnDestroy {
   selectedAccount: CrmAccount | null = null;
   totalLeads = 0;
   totalOpps = 0;
-  /** Kanban/list paging — default 50 per fetch (Phase 2a). */
-  readonly leadPageSize = 50;
-  leadPage = 0;
   leadsHasMore = false;
   leadsLoading = false;
   members: TeamMember[] = [];
@@ -152,6 +183,7 @@ export class AppComponent implements OnInit, OnDestroy {
     email: '',
     phone: '',
     sourceCode: 'CALL',
+    course: '',
     campaignId: null as number | null,
     accountId: null as number | null,
     contactId: null as number | null,
@@ -567,6 +599,18 @@ export class AppComponent implements OnInit, OnDestroy {
   leadFilterStatus = '';
   leadFilterSource = '';
   leadFilterOwner = '';
+  leadFilterFollowUp = '';
+  leadFilterUnassigned = false;
+  leadFilterCourse = '';
+  selectedLeadIds: number[] = [];
+  bulkOwner = '';
+  showOutcome = false;
+  outcomeForm = {
+    outcome: 'NO_ANSWER',
+    note: '',
+    nextFollowUpDate: '',
+    stageId: null as number | null,
+  };
   leadFilterStageId: number | null = null;
   leadDrawerTab: 'overview' | 'convert' | 'activity' | 'shop' | 'policy' | 'more' = 'overview';
   convertStep = 1;
@@ -810,6 +854,30 @@ export class AppComponent implements OnInit, OnDestroy {
   importFile: File | null = null;
   importResult: ImportResult | null = null;
   assignRoundRobin = false;
+  integrationCards: IntegrationCard[] = [];
+  webForms: WebForm[] = [];
+  selectedIntegration = 'WEBSITE';
+  formDraft = {
+    name: '',
+    defaultCourse: '',
+    campaignId: null as number | null,
+    fields: [
+      { externalKey: 'phone', target: 'CONTACT_PHONE' },
+      { externalKey: 'email', target: 'CONTACT_EMAIL' },
+      { externalKey: 'name', target: 'CONTACT_NAME' },
+      { externalKey: 'course', target: 'COURSE' },
+    ],
+  };
+  wizardFile: File | null = null;
+  importPreview: ImportPreview | null = null;
+  importColumnMap: Record<string, string> = {};
+  wizardResult: ImportResult | null = null;
+  metaDesk: MetaDesk | null = null;
+  metaFields: MetaField[] = [
+    { externalKey: 'phone_number', target: 'CONTACT_PHONE' },
+    { externalKey: 'full_name', target: 'CONTACT_NAME' },
+    { externalKey: 'email', target: 'CONTACT_EMAIL' },
+  ];
 
   busy = false;
   message = '';
@@ -844,6 +912,18 @@ export class AppComponent implements OnInit, OnDestroy {
       } else {
         this.module = m;
       }
+    });
+    this.nav.leadId$.subscribe((id) => {
+      if (id == null) {
+        return;
+      }
+      if (this.selectedLead?.id === id) {
+        return;
+      }
+      this.api.getLead(id).subscribe({
+        next: (lead) => this.openLead(lead, true),
+        error: (err) => this.setError(err, 'Open lead failed'),
+      });
     });
     this.loadTemplates();
     this.loadFfEmbedConfig();
@@ -1042,6 +1122,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.selectedOpp = null;
       this.selectedQuote = null;
     }
+    const covered = this.consumeBootLoads(fromClick);
     if (m === 'home') {
       this.loadMyDay();
       this.loadPracticeDashboard();
@@ -1049,9 +1130,13 @@ export class AppComponent implements OnInit, OnDestroy {
         this.loadPracticePartnerBriefing();
       }
     } else if (m === 'deals') {
-      this.loadOpportunities();
+      if (!covered.has('opps')) {
+        this.loadOpportunities();
+      }
     } else if (m === 'quotes') {
-      this.loadOpportunities();
+      if (!covered.has('opps')) {
+        this.loadOpportunities();
+      }
     } else if (m === 'insights') {
       this.loadInsights();
     } else if (m === 'accounts') {
@@ -1155,7 +1240,14 @@ export class AppComponent implements OnInit, OnDestroy {
         this.loadAccounts();
       }
     } else if (m === 'campaigns') {
-      this.loadCampaigns();
+      if (!covered.has('campaigns')) {
+        this.loadCampaigns();
+      }
+    } else if (m === 'integrations') {
+      this.loadIntegrations();
+      if (!covered.has('campaigns')) {
+        this.loadCampaigns();
+      }
     } else if (m === 'ops') {
       this.loadOps();
     } else if (m === 'cases') {
@@ -1178,7 +1270,14 @@ export class AppComponent implements OnInit, OnDestroy {
         this.loadLeadInsights();
       }
     } else if (m === 'leads') {
-      this.loadLeads();
+      if (!covered.has('leads')) {
+        this.loadLeads();
+      }
+    } else if (m === 'consultancy') {
+      this.loadConsultancy();
+      if (!covered.has('campaigns')) {
+        this.loadCampaigns();
+      }
     }
     this.touchUi();
   }
@@ -1225,7 +1324,7 @@ export class AppComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.busy = false;
         if (res.mfaRequired) {
-          this.error = 'MFA required — complete MFA in shop UI, then paste token here';
+          this.error = 'MFA required — complete MFA, then sign in again';
           return;
         }
         // Ensure token is persisted before any CRM reload (interceptor reads localStorage).
@@ -1357,6 +1456,19 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadLeads(false);
   }
 
+  /**
+   * The first route-driven module apply right after boot must not repeat the lists
+   * reloadAll() already requested. Later applies (clicks, back button) always load.
+   */
+  private consumeBootLoads(fromClick: boolean): Set<BootLoader> {
+    const boot = this.bootLoads;
+    this.bootLoads = null;
+    if (!boot || fromClick || Date.now() - boot.at > BOOT_DEDUPE_MS) {
+      return new Set<BootLoader>();
+    }
+    return boot.covered;
+  }
+
   bootstrapWorkspace(): void {
     this.busy = true;
     this.api
@@ -1443,6 +1555,27 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
+  searchLeads(): void {
+    this.leadPage = 0;
+    this.loadLeads(true);
+  }
+
+  prevLeadPage(): void {
+    if (this.leadPage === 0) {
+      return;
+    }
+    this.leadPage -= 1;
+    this.loadLeads(false);
+  }
+
+  nextLeadPage(): void {
+    if (this.leadPage + 1 >= this.leadTotalPages) {
+      return;
+    }
+    this.leadPage += 1;
+    this.loadLeads(false);
+  }
+
   loadLeads(reset = true): void {
     if (!this.auth.getAccessToken()) {
       this.setError({ status: 401, message: 'Sign in required' }, 'Sign in required before loading leads');
@@ -1453,13 +1586,25 @@ export class AppComponent implements OnInit, OnDestroy {
       this.leadPage = 0;
     }
     this.leadsLoading = true;
-    this.api.listLeads(this.searchQ, this.leadPage, this.leadPageSize).subscribe({
+    this.api
+      .listLeads(this.searchQ, this.leadPage, this.leadPageSize, {
+        status: this.leadFilterStatus,
+        stageId: this.leadFilterStageId,
+        ownerUserId: this.leadFilterOwner,
+        sourceCode: this.leadFilterSource,
+        followUp: this.leadFilterFollowUp,
+        unassigned: this.leadFilterUnassigned,
+        course: this.leadFilterCourse,
+      })
+      .subscribe({
       next: (page) => {
         const chunk = page.content || [];
         this.leads = reset ? chunk : [...this.leads, ...chunk];
         this.totalLeads = page.totalElements ?? this.leads.length;
         this.leadsHasMore = this.leads.length < this.totalLeads;
         this.leadsLoading = false;
+        this.leadTotalPages = Math.max(1, page.totalPages || 1);
+        this.leadPage = page.number ?? this.leadPage;
         this.error = '';
         if (this.selectedLead) {
           const fresh = this.leads.find((l) => l.id === this.selectedLead!.id);
@@ -1530,7 +1675,7 @@ export class AppComponent implements OnInit, OnDestroy {
         amount: this.leadForm.amount,
         currency: this.leadForm.currency || null,
         ownerUserId: this.leadForm.ownerUserId || null,
-        attributes: mergeLeadProfile(null, this.leadForm.profile),
+        attributes: this.leadAttributes(),
       })
       .subscribe({
         next: (lead) => {
@@ -1544,6 +1689,7 @@ export class AppComponent implements OnInit, OnDestroy {
             email: '',
             phone: '',
             sourceCode: 'CALL',
+            course: '',
             campaignId: null,
             accountId: null,
             contactId: null,
@@ -5553,7 +5699,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   applyLeadFilters(): void {
-    this.rebuildLeadKanban();
+    this.searchLeads();
   }
 
   clearLeadFilters(): void {
@@ -5561,12 +5707,24 @@ export class AppComponent implements OnInit, OnDestroy {
     this.leadFilterSource = '';
     this.leadFilterOwner = '';
     this.leadFilterStageId = null;
-    this.rebuildLeadKanban();
+    this.leadFilterFollowUp = '';
+    this.leadFilterUnassigned = false;
+    this.leadFilterCourse = '';
+    this.searchLeads();
   }
 
   toggleStageFilter(stageId: number): void {
     this.leadFilterStageId = this.leadFilterStageId === stageId ? null : stageId;
-    this.rebuildLeadKanban();
+    this.searchLeads();
+  }
+
+  private leadAttributes(): Record<string, unknown> {
+    const attributes = mergeLeadProfile(null, this.leadForm.profile);
+    const course = (this.leadForm.course || '').trim();
+    if (course) {
+      attributes['course'] = course;
+    }
+    return attributes;
   }
 
   stageLeadCount(stageId: number): number {
@@ -5956,7 +6114,7 @@ export class AppComponent implements OnInit, OnDestroy {
       });
   }
 
-  openLead(lead: Lead): void {
+  openLead(lead: Lead, fromRoute = false): void {
     this.selectedLead = lead;
     this.selectedOpp = null;
     this.selectedQuote = null;
@@ -5984,6 +6142,11 @@ export class AppComponent implements OnInit, OnDestroy {
     this.loadLeadCalls(lead.id);
     this.loadLeadInsights();
     this.loadLeadHygiene(lead.id);
+    this.findDuplicates(true);
+    this.showOutcome = false;
+    if (!fromRoute) {
+      void this.router.navigate(['/leads', lead.id]);
+    }
     this.loadOfflineNote(lead.id);
     this.refreshFfVisitUrl(lead);
     if (!this.accounts.length) {
@@ -6066,6 +6229,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   closeLead(): void {
+    const wasOpen = this.selectedLead != null;
     this.selectedLead = null;
     this.editingLead = false;
     this.timeline = [];
@@ -6073,6 +6237,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.leadAttachments = [];
     this.showFfEmbed = false;
     this.offlineNote = '';
+    this.showOutcome = false;
+    if (wasOpen && this.router.url.startsWith('/leads/')) {
+      void this.router.navigate(['/leads']);
+    }
   }
 
   openOpp(opp: Opportunity): void {
@@ -6670,6 +6838,10 @@ export class AppComponent implements OnInit, OnDestroy {
     if (!this.selectedLead) {
       return;
     }
+    if (this.convertTarget === 'SCHOOL_INQUIRY') {
+      this.error = 'School convert stays here until the admission service accepts the enquiry.';
+      return;
+    }
     this.busy = true;
     this.error = '';
     this.api.convertLead(this.selectedLead.id, this.convertTarget).subscribe({
@@ -6682,12 +6854,10 @@ export class AppComponent implements OnInit, OnDestroy {
         const errMsg = res['errorMessage'] ? String(res['errorMessage']) : '';
         if (status === 'FAILED') {
           this.error =
-            `Convert ${this.convertTarget} FAILED` +
-            (mode ? ` (${mode})` : '') +
-            (errMsg ? `: ${errMsg}` : '');
+            'Failed. Nothing was created in the other system.' + (errMsg ? ` ${errMsg}` : '');
           this.message = '';
         } else if (status === 'SKIPPED') {
-          this.message = `Convert stored only (crm.convert.enabled=false)`;
+          this.message = 'Skipped. The enquiry was kept here and was not sent.';
         } else if (status === 'ACKED' || res['alreadyConverted']) {
           this.message =
             `Already converted to ${this.convertTarget}` +
@@ -7896,20 +8066,107 @@ export class AppComponent implements OnInit, OnDestroy {
     });
   }
 
-  findDuplicates(): void {
+  courseOf(lead: Lead | null): string {
+    const value = lead?.attributes?.['course'];
+    return typeof value === 'string' ? value : '';
+  }
+
+  waDigits(phone: string | null | undefined): string {
+    const digits = (phone || '').replace(/\D/g, '');
+    if (digits.length === 10) {
+      return '91' + digits;
+    }
+    return digits;
+  }
+
+  leadChecked(id: number): boolean {
+    return this.selectedLeadIds.includes(id);
+  }
+
+  toggleLeadChecked(id: number, checked: boolean): void {
+    this.selectedLeadIds = checked
+      ? Array.from(new Set([...this.selectedLeadIds, id]))
+      : this.selectedLeadIds.filter((value) => value !== id);
+  }
+
+  bulkAssignSelected(): void {
+    if (!this.selectedLeadIds.length) {
+      this.error = 'Select at least one lead';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .bulkAssignLeads({
+        leadIds: this.selectedLeadIds,
+        mode: this.bulkOwner ? 'MANUAL' : 'ROUND_ROBIN',
+        ownerUserId: this.bulkOwner || null,
+      })
+      .subscribe({
+        next: (res) => {
+          this.busy = false;
+          this.message = `Assigned ${res.assigned} lead${res.assigned === 1 ? '' : 's'}`;
+          this.selectedLeadIds = [];
+          this.loadLeads();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Bulk assign failed');
+        },
+      });
+  }
+
+  submitOutcome(): void {
+    if (!this.selectedLead) {
+      return;
+    }
+    this.busy = true;
+    this.api
+      .logOutcome(this.selectedLead.id, {
+        outcome: this.outcomeForm.outcome,
+        note: this.outcomeForm.note || undefined,
+        nextFollowUpDate: this.outcomeForm.nextFollowUpDate || null,
+        stageId: this.outcomeForm.stageId,
+      })
+      .subscribe({
+        next: (lead) => {
+          this.busy = false;
+          this.error = '';
+          this.message = 'Outcome saved';
+          this.showOutcome = false;
+          this.selectedLead = lead;
+          this.loadTimeline(lead.id);
+          this.loadLeads();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Could not save the outcome');
+        },
+      });
+  }
+
+  findDuplicates(silent = false): void {
     if (!this.selectedLead) {
       return;
     }
     this.api.findDuplicates(this.selectedLead.id).subscribe({
       next: (rows) => {
         this.duplicateHits = rows || [];
+        if (silent) {
+          return;
+        }
         if (!this.duplicateHits.length) {
           this.message = 'No duplicates for enabled rules (phone/email/GSTIN)';
           return;
         }
         this.message = `Found ${this.duplicateHits.length} duplicate(s) — pick one to merge`;
       },
-      error: (err) => this.setError(err, 'Duplicate search failed'),
+      error: (err) => {
+        if (silent) {
+          this.duplicateHits = [];
+          return;
+        }
+        this.setError(err, 'Duplicate search failed');
+      },
     });
   }
 
@@ -8346,6 +8603,183 @@ export class AppComponent implements OnInit, OnDestroy {
     this.importResult = null;
   }
 
+  loadIntegrations(): void {
+    const meta = new URLSearchParams(window.location.search).get('meta');
+    if (meta === 'connected') {
+      this.selectedIntegration = 'META';
+      this.message =
+        'Facebook account linked. Select a page. A test lead has not arrived yet, and live pages stay off until Meta approves the app.';
+    } else if (meta === 'error') {
+      this.selectedIntegration = 'META';
+      this.error = 'Facebook connection did not finish. Connect again.';
+    }
+    this.api.listIntegrations().subscribe({
+      next: (cards) => (this.integrationCards = cards || []),
+      error: (err) => this.setError(err, 'Could not load integrations'),
+    });
+    this.loadMetaDesk();
+    this.api.listWebForms().subscribe({
+      next: (forms) => (this.webForms = forms || []),
+      error: (err) => this.setError(err, 'Could not load forms'),
+    });
+    this.api.adapterEvents().subscribe({
+      next: (events) => (this.adapterEvents = events || []),
+      error: () => (this.adapterEvents = []),
+    });
+  }
+
+  loadMetaDesk(): void {
+    this.api.metaDesk().subscribe({
+      next: (desk) => {
+        this.metaDesk = desk;
+        if (desk.fields && desk.fields.length) {
+          this.metaFields = desk.fields.map((field) => ({ ...field }));
+        }
+      },
+      error: () => (this.metaDesk = null),
+    });
+  }
+
+  connectFacebook(): void {
+    this.busy = true;
+    this.api.metaConnect().subscribe({
+      next: (link) => {
+        this.busy = false;
+        const url = link && link.authorizeUrl ? link.authorizeUrl : '';
+        if (!url || /access_token|ciphertext|app_secret/i.test(url)) {
+          this.error = 'Facebook connect link is not usable';
+          return;
+        }
+        window.location.assign(url);
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Could not start Facebook login');
+      },
+    });
+  }
+
+  saveMetaSelection(): void {
+    if (!this.metaDesk) {
+      return;
+    }
+    this.busy = true;
+    const choice = (asset: { externalId: string; selected: boolean; branchId?: number | null }) => ({
+      externalId: asset.externalId,
+      selected: !!asset.selected,
+      branchId: asset.branchId || null,
+    });
+    this.api
+      .saveMetaSelection({
+        pages: (this.metaDesk.pages || []).map(choice),
+        forms: (this.metaDesk.forms || []).map(choice),
+        fields: this.metaFields.filter((field) => field.externalKey.trim()),
+      })
+      .subscribe({
+        next: (desk) => {
+          this.busy = false;
+          this.metaDesk = desk;
+          this.message = desk.lastError
+            ? desk.lastError
+            : 'Page selection saved. A test lead from Meta can arrive. Live pages stay off until Meta approves the app.';
+          this.loadIntegrations();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Could not save the Facebook page');
+        },
+      });
+  }
+
+  createWebForm(): void {
+    if (!this.formDraft.name.trim()) {
+      this.error = 'Form name is required';
+      return;
+    }
+    this.busy = true;
+    this.api
+      .createWebForm({
+        name: this.formDraft.name.trim(),
+        campaignId: this.formDraft.campaignId,
+        defaultCourse: this.formDraft.defaultCourse.trim() || null,
+        fields: this.formDraft.fields.filter((field) => field.externalKey.trim()),
+      })
+      .subscribe({
+        next: (form) => {
+          this.busy = false;
+          this.message = `Form saved. It stays in test until you activate it. ${form.capturePath}`;
+          this.formDraft.name = '';
+          this.formDraft.defaultCourse = '';
+          this.loadIntegrations();
+        },
+        error: (err) => {
+          this.busy = false;
+          this.setError(err, 'Could not save the form');
+        },
+      });
+  }
+
+  activateWebForm(form: WebForm): void {
+    this.busy = true;
+    this.api.activateWebForm(form.id).subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = `${form.name} is active`;
+        this.loadIntegrations();
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Could not activate the form');
+      },
+    });
+  }
+
+  onWizardFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.wizardFile = input.files && input.files.length ? input.files[0] : null;
+    this.importPreview = null;
+    this.wizardResult = null;
+    this.importColumnMap = {};
+  }
+
+  previewWizard(): void {
+    if (!this.wizardFile) {
+      this.error = 'Choose a CSV file first';
+      return;
+    }
+    this.busy = true;
+    this.api.previewImport(this.wizardFile).subscribe({
+      next: (preview) => {
+        this.busy = false;
+        this.importPreview = preview;
+        this.importColumnMap = { ...(preview.suggestedMap || {}) };
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Could not preview the file');
+      },
+    });
+  }
+
+  commitWizard(): void {
+    if (!this.wizardFile) {
+      this.error = 'Choose a CSV file first';
+      return;
+    }
+    this.busy = true;
+    this.api.commitImport(this.wizardFile, this.importColumnMap, this.assignRoundRobin).subscribe({
+      next: (result) => {
+        this.busy = false;
+        this.wizardResult = result;
+        this.message = `Import: ${result.created} created, ${result.skipped} skipped`;
+      },
+      error: (err) => {
+        this.busy = false;
+        this.setError(err, 'Could not commit the file');
+      },
+    });
+  }
+
   uploadImport(): void {
     if (!this.importFile) {
       this.error = 'Choose a CSV (or XLSX) file first';
@@ -8757,6 +9191,163 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     this.noteDraft = this.offlineNote;
     this.addNote();
+  }
+
+  loadConsultancy(): void {
+    this.api.consultancyDesk().subscribe({
+      next: (desk) => {
+        this.consultancy = desk;
+      },
+      error: (err) => this.setError(err, 'Could not load admissions'),
+    });
+  }
+
+  openAdmissionsForLead(leadId: number): void {
+    this.consultancyForms.placement.leadId = leadId;
+    this.setModule('consultancy');
+  }
+
+  saveConsultancyInstitution(): void {
+    this.postConsultancy(
+      this.api.saveConsultancyInstitution(this.consultancyForms.institution),
+      'Institution saved'
+    );
+  }
+
+  saveConsultancyCourse(): void {
+    this.postConsultancy(this.api.saveConsultancyCourse(this.consultancyForms.course), 'Course saved');
+  }
+
+  saveConsultancySession(): void {
+    this.postConsultancy(this.api.saveConsultancySession(this.consultancyForms.session), 'Session saved');
+  }
+
+  saveConsultancyConsultant(): void {
+    this.postConsultancy(this.api.saveConsultancyConsultant(this.consultancyForms.consultant), 'Consultant saved');
+  }
+
+  saveConsultancyOffer(): void {
+    const form = this.consultancyForms.offer;
+    if (!form.institutionId || !form.courseId || !form.sessionId) {
+      this.error = 'Institution, course, and session are required';
+      return;
+    }
+    this.postConsultancy(
+      this.api.saveConsultancyOffer({
+        institutionId: form.institutionId,
+        courseId: form.courseId,
+        sessionId: form.sessionId,
+        feeAmount: form.feeAmount,
+      }),
+      'Offer saved'
+    );
+  }
+
+  openConsultancyPlacement(): void {
+    const form = this.consultancyForms.placement;
+    if (!form.leadId || !form.institutionId || !form.courseId || !form.sessionId) {
+      this.error = 'Lead, institution, course, and session are required';
+      return;
+    }
+    this.postConsultancy(
+      this.api.openConsultancyPlacement({
+        leadId: form.leadId,
+        institutionId: form.institutionId,
+        courseId: form.courseId,
+        sessionId: form.sessionId,
+        consultantId: form.consultantId,
+      }),
+      'Application opened'
+    );
+  }
+
+  confirmConsultancyPlacement(): void {
+    const id = this.consultancyForms.txn.placementId;
+    if (!id) {
+      this.error = 'Choose an application';
+      return;
+    }
+    this.postConsultancy(this.api.confirmConsultancyPlacement(id, this.consultancyForms.enrolmentNo), 'Application confirmed');
+  }
+
+  cancelConsultancyPlacement(): void {
+    const id = this.consultancyForms.txn.placementId;
+    if (!id || !this.consultancyForms.cancelReason.trim()) {
+      this.error = 'Choose an application and enter a cancellation reason';
+      return;
+    }
+    this.postConsultancy(
+      this.api.cancelConsultancyPlacement(id, this.consultancyForms.cancelReason.trim()),
+      'Application cancelled'
+    );
+  }
+
+  addConsultancyTxn(): void {
+    const form = this.consultancyForms.txn;
+    if (!form.placementId || form.amount == null) {
+      this.error = 'Application and amount are required';
+      return;
+    }
+    this.postConsultancy(
+      this.api.addConsultancyTxn(form.placementId, {
+        ledger: form.ledger,
+        txnKind: form.txnKind,
+        amount: form.amount,
+        referenceNo: form.referenceNo,
+        note: form.note,
+      }),
+      'Ledger entry saved'
+    );
+  }
+
+  saveConsultancyAgreement(): void {
+    const form = this.consultancyForms.agreement;
+    if (form.rate == null || !form.effectiveFrom) {
+      this.error = 'Rate and effective date are required';
+      return;
+    }
+    this.postConsultancy(
+      this.api.saveConsultancyAgreement({
+        party: form.party,
+        method: form.method,
+        rate: form.rate,
+        baseKind: form.baseKind,
+        triggerCode: form.triggerCode,
+        effectiveFrom: form.effectiveFrom,
+      }),
+      'Agreement saved'
+    );
+  }
+
+  saveConsultancyRule(): void {
+    if (!this.consultancyForms.rule.ownerUserId.trim()) {
+      this.error = 'An owner is required';
+      return;
+    }
+    this.postConsultancy(this.api.saveConsultancyRule(this.consultancyForms.rule), 'Assignment rule saved');
+  }
+
+  consultancyName(rows: { id: number; name: string }[] | undefined, id: number | null | undefined): string {
+    if (!rows || id == null) {
+      return '—';
+    }
+    return rows.find((row) => row.id === id)?.name || '#' + id;
+  }
+
+  private postConsultancy(call: Observable<unknown>, done: string): void {
+    this.busy = true;
+    this.error = '';
+    call.subscribe({
+      next: () => {
+        this.busy = false;
+        this.message = done;
+        this.loadConsultancy();
+      },
+      error: (err: unknown) => {
+        this.busy = false;
+        this.setError(err, done + ' failed');
+      },
+    });
   }
 
   private setError(err: unknown, fallback: string): void {

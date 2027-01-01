@@ -12,10 +12,12 @@ import { CommissionDeskComponent } from './features/desks/commission-desk.compon
 import { ComplianceDeskComponent } from './features/desks/compliance-desk.component';
 import { ComplianceDetailDeskComponent } from './features/desks/compliance-detail-desk.component';
 import { ComplianceFormDeskComponent } from './features/desks/compliance-form-desk.component';
+import { ConsultancyDeskComponent } from './features/desks/consultancy-desk.component';
 import { DealsDeskComponent } from './features/desks/deals-desk.component';
 import { EnterpriseDeskComponent } from './features/desks/enterprise-desk.component';
 import { HomeDeskComponent } from './features/desks/home-desk.component';
 import { InsightsDeskComponent } from './features/desks/insights-desk.component';
+import { IntegrationsDeskComponent } from './features/desks/integrations-desk.component';
 import { LeadsDeskComponent } from './features/desks/leads-desk.component';
 import { OpsDeskComponent } from './features/desks/ops-desk.component';
 import { PoliciesDeskComponent } from './features/desks/policies-desk.component';
@@ -44,6 +46,7 @@ const routes: Routes = [
   { path: 'survey/:token', component: PublicCsatComponent },
   { path: '', pathMatch: 'full', redirectTo: 'home' },
   { path: 'home', component: HomeDeskComponent },
+  { path: 'leads/:leadId', component: LeadsDeskComponent },
   { path: 'leads', component: LeadsDeskComponent },
   { path: 'deals', component: DealsDeskComponent },
   { path: 'quotes', component: QuotesDeskComponent },
@@ -81,6 +84,8 @@ const routes: Routes = [
   { path: 'mis', component: MisDeskComponent },
   { path: 'portal', component: PortalDeskComponent },
   { path: 'advanced', component: AdvancedDeskComponent },
+  { path: 'consultancy', component: ConsultancyDeskComponent },
+  { path: 'integrations', component: IntegrationsDeskComponent },
   { path: 'campaigns', component: CampaignsDeskComponent },
   { path: 'cases', component: CasesDeskComponent },
   { path: 'policies', component: PoliciesDeskComponent },

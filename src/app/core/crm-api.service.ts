@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import {
   Campaign,
   CampaignUpsert,
+  ConsultancyDesk,
+  ConsultancySummary,
   CloseReason,
   CrmAccount,
   CrmAttachment,
@@ -17,8 +19,13 @@ import {
   CrmTag,
   EntitlementsSnapshot,
   FieldForceEmbedConfig,
+  ImportPreview,
   ImportResult,
   InsuranceSummary,
+  IntegrationCard,
+  MetaDesk,
+  MetaField,
+  WebForm,
   Lead,
   LeadUpsert,
   Opportunity,
@@ -73,12 +80,61 @@ export class CrmApiService {
     return this.http.get<Stage[]>(`${this.base}/pipelines/${pipelineId}/stages`);
   }
 
-  listLeads(q?: string, page = 0, size = 50): Observable<Page<Lead>> {
+  listLeads(
+    q?: string,
+    page = 0,
+    size = 50,
+    filters?: {
+      status?: string;
+      stageId?: number | null;
+      ownerUserId?: string;
+      sourceCode?: string;
+      followUp?: string;
+      unassigned?: boolean;
+      course?: string;
+    }
+  ): Observable<Page<Lead>> {
     let params = new HttpParams().set('page', page).set('size', size);
     if (q?.trim()) {
       params = params.set('q', q.trim());
     }
+    if (filters?.status) {
+      params = params.set('status', filters.status);
+    }
+    if (filters?.stageId != null) {
+      params = params.set('stageId', filters.stageId);
+    }
+    if (filters?.ownerUserId) {
+      params = params.set('ownerUserId', filters.ownerUserId);
+    }
+    if (filters?.sourceCode) {
+      params = params.set('sourceCode', filters.sourceCode);
+    }
+    if (filters?.followUp) {
+      params = params.set('followUp', filters.followUp);
+    }
+    if (filters?.unassigned) {
+      params = params.set('unassigned', 'true');
+    }
+    if (filters?.course?.trim()) {
+      params = params.set('course', filters.course.trim());
+    }
     return this.http.get<Page<Lead>>(`${this.base}/leads`, { params });
+  }
+
+  logOutcome(
+    leadId: number,
+    body: { outcome: string; note?: string; nextFollowUpDate?: string | null; stageId?: number | null }
+  ): Observable<Lead> {
+    return this.http.post<Lead>(`${this.base}/leads/${leadId}/outcomes`, body);
+  }
+
+  bulkAssignLeads(body: {
+    leadIds: number[];
+    mode: string;
+    ownerUserId?: string | null;
+  }): Observable<{ assigned: number }> {
+    return this.http.post<{ assigned: number }>(`${this.base}/leads/bulk-assign`, body);
   }
 
   getLead(id: number): Observable<Lead> {
@@ -133,6 +189,57 @@ export class CrmApiService {
     form.append('file', file, file.name);
     const params = new HttpParams().set('assignRoundRobin', String(assignRoundRobin));
     return this.http.post<ImportResult>(`${this.base}/leads/import`, form, { params });
+  }
+
+  previewImport(file: File): Observable<ImportPreview> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<ImportPreview>(`${this.base}/leads/imports/preview`, form);
+  }
+
+  commitImport(file: File, columnMap: Record<string, string>, assignRoundRobin = false): Observable<ImportResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    let params = new HttpParams().set('assignRoundRobin', String(assignRoundRobin));
+    params = params.set('columnMap', JSON.stringify(columnMap));
+    return this.http.post<ImportResult>(`${this.base}/leads/imports/commit`, form, { params });
+  }
+
+  listIntegrations(): Observable<IntegrationCard[]> {
+    return this.http.get<IntegrationCard[]>(`${this.base}/integrations`);
+  }
+
+  metaConnect(): Observable<{ authorizeUrl: string }> {
+    return this.http.get<{ authorizeUrl: string }>(`${this.base}/integrations/meta/connect`);
+  }
+
+  metaDesk(): Observable<MetaDesk> {
+    return this.http.get<MetaDesk>(`${this.base}/integrations/meta`);
+  }
+
+  saveMetaSelection(body: {
+    pages: Array<{ externalId: string; selected: boolean; branchId?: number | null }>;
+    forms: Array<{ externalId: string; selected: boolean; branchId?: number | null }>;
+    fields: MetaField[];
+  }): Observable<MetaDesk> {
+    return this.http.put<MetaDesk>(`${this.base}/integrations/meta/selection`, body);
+  }
+
+  listWebForms(): Observable<WebForm[]> {
+    return this.http.get<WebForm[]>(`${this.base}/forms`);
+  }
+
+  createWebForm(body: {
+    name: string;
+    campaignId?: number | null;
+    defaultCourse?: string | null;
+    fields: Array<{ externalKey: string; target: string }>;
+  }): Observable<WebForm> {
+    return this.http.post<WebForm>(`${this.base}/forms`, body);
+  }
+
+  activateWebForm(id: number): Observable<WebForm> {
+    return this.http.post<WebForm>(`${this.base}/forms/${id}/activate`, {});
   }
 
   getOpportunity(id: number): Observable<Opportunity> {
@@ -1721,6 +1828,80 @@ export class CrmApiService {
 
   submitPublicCsat(token: string, body: { score: number; comment?: string }): Observable<Record<string, unknown>> {
     return this.http.post<Record<string, unknown>>(`${this.base}/public/cases/${token}/csat`, body);
+  }
+
+  consultancyDesk(): Observable<ConsultancyDesk> {
+    return this.http.get<ConsultancyDesk>(`${this.base}/consultancy`);
+  }
+
+  saveConsultancyInstitution(body: { code: string; name: string }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/institutions`, body);
+  }
+
+  saveConsultancyCourse(body: { code: string; name: string; category?: string }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/courses`, body);
+  }
+
+  saveConsultancySession(body: { code: string; name: string }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/sessions`, body);
+  }
+
+  saveConsultancyConsultant(body: { code: string; name: string; phone?: string; city?: string }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/consultants`, body);
+  }
+
+  saveConsultancyOffer(body: {
+    institutionId: number;
+    courseId: number;
+    sessionId: number;
+    feeAmount: number | null;
+  }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/offers`, body);
+  }
+
+  openConsultancyPlacement(body: {
+    leadId: number;
+    institutionId: number;
+    courseId: number;
+    sessionId: number;
+    consultantId?: number | null;
+  }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/placements`, body);
+  }
+
+  confirmConsultancyPlacement(id: number, enrolmentNo: string): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/placements/${id}/confirm`, { enrolmentNo });
+  }
+
+  cancelConsultancyPlacement(id: number, reason: string): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/placements/${id}/cancel`, { reason });
+  }
+
+  addConsultancyTxn(
+    id: number,
+    body: { ledger: string; txnKind: string; amount: number; referenceNo?: string; note?: string }
+  ): Observable<ConsultancySummary> {
+    return this.http.post<ConsultancySummary>(`${this.base}/consultancy/placements/${id}/transactions`, body);
+  }
+
+  saveConsultancyAgreement(body: {
+    party: string;
+    method: string;
+    rate: number;
+    baseKind: string;
+    triggerCode: string;
+    effectiveFrom: string;
+  }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/agreements`, body);
+  }
+
+  saveConsultancyRule(body: {
+    sourceCode?: string;
+    courseCode?: string;
+    city?: string;
+    ownerUserId: string;
+  }): Observable<unknown> {
+    return this.http.post(`${this.base}/consultancy/assignment-rules`, body);
   }
 
   clickToDial(body: {

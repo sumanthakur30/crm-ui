@@ -121,6 +121,14 @@
           Advanced
         </a>
         <a
+          routerLink="/consultancy"
+          routerLinkActive="primary"
+          class="btn"
+          [class.primary]="ui.module === 'consultancy'"
+        >
+          Admissions
+        </a>
+        <a
           *ngIf="ui.can('campaigns')"
           routerLink="/campaigns"
           routerLinkActive="primary"
@@ -128,6 +136,14 @@
           [class.primary]="ui.module === 'campaigns'"
         >
           Campaigns
+        </a>
+        <a
+          routerLink="/integrations"
+          routerLinkActive="primary"
+          class="btn"
+          [class.primary]="ui.module === 'integrations'"
+        >
+          Integrations
         </a>
         <a
           *ngIf="ui.can('ops')"
