@@ -8,6 +8,7 @@ export type CrmModuleId =
   | 'quotes'
   | 'insights'
   | 'campaigns'
+  | 'integrations'
   | 'accounts'
   | 'catalogue'
   | 'proposals'
@@ -18,6 +19,7 @@ export type CrmModuleId =
   | 'mis'
   | 'portal'
   | 'advanced'
+  | 'consultancy'
   | 'ops'
   | 'cases'
   | 'policies'
@@ -41,7 +43,9 @@ export const CRM_MODULES: CrmModuleId[] = [
   'mis',
   'portal',
   'advanced',
+  'consultancy',
   'campaigns',
+  'integrations',
   'ops',
   'cases',
   'policies',
@@ -54,6 +58,8 @@ export const CRM_MODULES: CrmModuleId[] = [
 export class CrmNavService {
   private readonly moduleSubject = new BehaviorSubject<CrmModuleId>('home');
   readonly module$ = this.moduleSubject.asObservable();
+  private readonly leadIdSubject = new BehaviorSubject<number | null>(null);
+  readonly leadId$ = this.leadIdSubject.asObservable();
 
   get module(): CrmModuleId {
     return this.moduleSubject.value;
@@ -62,6 +68,12 @@ export class CrmNavService {
   setModule(m: CrmModuleId): void {
     if (this.moduleSubject.value !== m) {
       this.moduleSubject.next(m);
+    }
+  }
+
+  selectLead(id: number | null): void {
+    if (this.leadIdSubject.value !== id) {
+      this.leadIdSubject.next(id);
     }
   }
 

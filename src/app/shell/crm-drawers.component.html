@@ -17,6 +17,7 @@
 
   <div class="row wrap lead-actions">
     <button type="button" class="btn primary" (click)="ui.openConvertWizard()">Convert to CRM</button>
+    <button type="button" class="btn primary" (click)="ui.showOutcome = !ui.showOutcome">Log outcome</button>
     <button
       type="button"
       class="btn"
@@ -57,12 +58,44 @@
     <button type="button" class="btn" [class.primary]="ui.leadDrawerTab === 'more'" (click)="ui.leadDrawerTab = 'more'">More</button>
   </div>
 
+  <section class="panel" *ngIf="ui.showOutcome">
+    <h3>Log outcome</h3>
+    <form class="form" (ngSubmit)="ui.submitOutcome()">
+      <label>Outcome
+        <select [(ngModel)]="ui.outcomeForm.outcome" name="outcomeCode" required>
+          <option value="CONNECTED">Connected</option>
+          <option value="NO_ANSWER">No answer</option>
+          <option value="BUSY">Busy</option>
+          <option value="SWITCHED_OFF">Switched off</option>
+          <option value="INVALID_NUMBER">Invalid number</option>
+          <option value="CALLBACK_REQUESTED">Callback requested</option>
+        </select>
+      </label>
+      <label>Note <textarea [(ngModel)]="ui.outcomeForm.note" name="outcomeNote" rows="2"></textarea></label>
+      <label>Next follow-up
+        <input type="date" [(ngModel)]="ui.outcomeForm.nextFollowUpDate" name="outcomeFollow" />
+      </label>
+      <label>Stage
+        <select [(ngModel)]="ui.outcomeForm.stageId" name="outcomeStage">
+          <option [ngValue]="null">Keep current stage</option>
+          <option *ngFor="let s of ui.stages" [ngValue]="s.id">{{ s.name }}</option>
+        </select>
+      </label>
+      <button type="submit" class="btn primary" [disabled]="ui.busy">Save outcome</button>
+    </form>
+  </section>
+
   <ng-container *ngIf="ui.leadDrawerTab === 'overview'">
   <dl class="meta" *ngIf="!ui.editingLead">
+    <div *ngIf="lead.enquiryNo"><dt>Enquiry</dt><dd>{{ lead.enquiryNo }}</dd></div>
     <div><dt>Contact</dt><dd>{{ lead.displayName || '—' }}</dd></div>
     <div><dt>Company</dt><dd>{{ lead.companyName || '—' }}</dd></div>
     <div><dt>Account</dt><dd>{{ ui.accountName(lead.accountId) }}</dd></div>
-    <div><dt>Phone</dt><dd>{{ lead.phone || '—' }}</dd></div>
+    <div><dt>Phone</dt><dd>
+      {{ lead.phone || '—' }}
+      <button type="button" class="btn" (click)="ui.openAdmissionsForLead(lead.id)">Admissions</button>
+    </dd></div>
+    <div><dt>Course</dt><dd>{{ ui.courseOf(lead) || '—' }}</dd></div>
     <div><dt>Email</dt><dd>{{ lead.email || '—' }}</dd></div>
     <div><dt>Owner</dt><dd>{{ lead.ownerUserId || 'Unassigned' }}</dd></div>
     <div><dt>Designation</dt><dd>{{ ui.leadProfile(lead).designation || '—' }}</dd></div>

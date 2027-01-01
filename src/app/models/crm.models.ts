@@ -58,6 +58,9 @@ export interface Lead {
   contactId?: number | null;
   createdAt?: string;
   updatedAt?: string;
+  branchId?: number | null;
+  firstResponseAt?: string | null;
+  enquiryNo?: string | null;
 }
 
 export interface CrmAccount {
@@ -164,6 +167,75 @@ export interface ImportResult {
   created: number;
   skipped: number;
   errors: string[];
+}
+
+export interface ImportPreview {
+  headers: string[];
+  suggestedMap: Record<string, string>;
+  totalRows: number;
+  sampleRows: Array<Record<string, string>>;
+  errors: string[];
+}
+
+export interface WebFormField {
+  id?: number;
+  externalKey: string;
+  target: string;
+  required?: boolean;
+}
+
+export interface WebForm {
+  id: number;
+  name: string;
+  publicKey: string;
+  status: string;
+  branchId?: number | null;
+  campaignId?: number | null;
+  defaultCourse?: string | null;
+  honeypotField?: string;
+  capturePath: string;
+  fields: WebFormField[];
+  createdAt?: string;
+}
+
+export interface IntegrationCard {
+  provider: string;
+  status: string;
+  displayName: string;
+  summary: string;
+  selectedAssets: number;
+  assetNames: string[];
+  lastSuccessAt?: string | null;
+  leadsLast7Days: number;
+  failedCount: number;
+  lastError?: string | null;
+  reconnect?: string;
+}
+
+export interface MetaAsset {
+  id: number;
+  externalId: string;
+  name: string;
+  selected: boolean;
+  branchId?: number | null;
+  parentExternalId?: string | null;
+}
+
+export interface MetaField {
+  externalKey: string;
+  target: string;
+}
+
+export interface MetaDesk {
+  status: string;
+  healthy: boolean;
+  productionReady: boolean;
+  notice: string;
+  lastError?: string | null;
+  businesses: MetaAsset[];
+  pages: MetaAsset[];
+  forms: MetaAsset[];
+  fields: MetaField[];
 }
 
 export interface StatusResponse {
@@ -507,5 +579,80 @@ export interface InsuranceSummary {
   policies?: Record<string, unknown>;
   renewals?: Record<string, unknown>;
   commission?: Record<string, unknown>;
+}
+
+export interface ConsultancyNamed {
+  id: number;
+  code: string;
+  name: string;
+  active: boolean;
+}
+
+export interface ConsultancyConsultant {
+  id: number;
+  code: string;
+  name: string;
+  phone?: string | null;
+  city?: string | null;
+  active: boolean;
+}
+
+export interface ConsultancyOffer {
+  id: number;
+  institutionId: number;
+  courseId: number;
+  sessionId: number;
+  feeAmount: number;
+}
+
+export interface ConsultancyPlacement {
+  id: number;
+  applicationNo: string;
+  leadId: number;
+  institutionId: number;
+  courseId: number;
+  sessionId: number;
+  consultantId?: number | null;
+  status: string;
+  enrolmentNo?: string | null;
+  cancelReason?: string | null;
+}
+
+export interface ConsultancyAgreement {
+  id: number;
+  party: string;
+  method: string;
+  rate: number;
+  baseKind: string;
+  triggerCode: string;
+  institutionId?: number | null;
+  consultantId?: number | null;
+}
+
+export interface ConsultancySummary {
+  feePayable: number;
+  feeReceived: number;
+  feeOutstanding: number;
+  commissionExpected: number;
+  commissionReceived: number;
+  commissionOutstanding: number;
+  consultantEntitled: number;
+  consultantPaid: number;
+  consultantOutstanding: number;
+  expenses: number;
+  realizedContribution: number;
+}
+
+export interface ConsultancyDesk {
+  enabled: boolean;
+  institutions: ConsultancyNamed[];
+  courses: ConsultancyNamed[];
+  sessions: ConsultancyNamed[];
+  consultants: ConsultancyConsultant[];
+  offers: ConsultancyOffer[];
+  placements: ConsultancyPlacement[];
+  agreements: ConsultancyAgreement[];
+  contribution: ConsultancySummary;
+  importBatches: number;
 }
 

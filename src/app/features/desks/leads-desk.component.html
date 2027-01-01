@@ -4,8 +4,8 @@
         <p class="hint">Work the pipeline, then convert a lead into an account and deal. Shop billing uses Convert to shop.</p>
       </div>
       <div class="row wrap">
-        <input [(ngModel)]="ui.searchQ" name="q" placeholder="Search name, phone, company" (keyup.enter)="ui.loadLeads()" />
-        <button type="button" class="btn" (click)="ui.loadLeads()">Search</button>
+        <input [(ngModel)]="ui.searchQ" name="q" placeholder="Search name, phone, company" (keyup.enter)="ui.searchLeads()" />
+        <button type="button" class="btn" (click)="ui.searchLeads()">Search</button>
         <button type="button" class="btn" [class.primary]="ui.showLeadFilters" (click)="ui.showLeadFilters = !ui.showLeadFilters">Filters</button>
         <button type="button" class="btn" (click)="ui.showLeadTools = !ui.showLeadTools">{{ ui.showLeadTools ? 'Hide tools' : 'Import / team' }}</button>
         <button type="button" class="btn primary" (click)="ui.showCreateLead = !ui.showCreateLead">{{ ui.showCreateLead ? 'Close form' : 'New lead' }}</button>
@@ -35,6 +35,21 @@
           <option *ngFor="let owner of ui.leadOwnerOptions()" [value]="owner">{{ owner }}</option>
         </select>
       </label>
+      <label>Follow-up
+        <select [(ngModel)]="ui.leadFilterFollowUp" name="fltFollow" (ngModelChange)="ui.applyLeadFilters()">
+          <option value="">Any</option>
+          <option value="DUE_TODAY">Due today</option>
+          <option value="OVERDUE">Overdue</option>
+          <option value="NONE">None set</option>
+        </select>
+      </label>
+      <label>Course
+        <input [(ngModel)]="ui.leadFilterCourse" name="fltCourse" (keyup.enter)="ui.applyLeadFilters()" placeholder="Course" />
+      </label>
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="ui.leadFilterUnassigned" name="fltUnassigned" (ngModelChange)="ui.applyLeadFilters()" />
+        Unassigned only
+      </label>
       <button type="button" class="btn ghost" (click)="ui.clearLeadFilters()">Clear</button>
     </div>
 
@@ -57,6 +72,7 @@
         <p class="section-label">Basic information</p>
         <label>Title * <input required [(ngModel)]="ui.leadForm.title" name="title" placeholder="What they asked for" /></label>
         <label>Contact name <input [(ngModel)]="ui.leadForm.displayName" name="displayName" placeholder="Person" /></label>
+        <label>Course <input [(ngModel)]="ui.leadForm.course" name="course" placeholder="Class or course" /></label>
         <label>Company <input [(ngModel)]="ui.leadForm.companyName" name="companyName" /></label>
         <div class="row wrap">
           <label>Phone <input [(ngModel)]="ui.leadForm.phone" name="phone" /></label>
@@ -174,7 +190,18 @@
             <button type="button" class="btn" [class.primary]="ui.view === 'list'" (click)="ui.view = 'list'">List</button>
           </div>
         </div>
-        <p class="hint">{{ ui.visibleLeads().length }} shown</p>
+        <p class="hint">{{ ui.visibleLeads().length }} on this page · {{ ui.totalLeads }} leads</p>
+        <div class="row wrap" *ngIf="ui.selectedLeadIds.length">
+          <input [(ngModel)]="ui.bulkOwner" name="bulkOwner" placeholder="Owner user id, or blank for round-robin" />
+          <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.bulkAssignSelected()">
+            Assign {{ ui.selectedLeadIds.length }}
+          </button>
+        </div>
+        <div class="row wrap">
+          <button type="button" class="btn" (click)="ui.prevLeadPage()" [disabled]="ui.leadPage === 0 || ui.busy">Previous</button>
+          <span class="muted">Page {{ ui.leadPage + 1 }} of {{ ui.leadTotalPages }}</span>
+          <button type="button" class="btn" (click)="ui.nextLeadPage()" [disabled]="ui.leadPage + 1 >= ui.leadTotalPages || ui.busy">Next</button>
+        </div>
       </div>
 
       <div class="kanban" *ngIf="ui.view === 'kanban' && ui.stages.length; else leadFallback">
@@ -215,9 +242,11 @@
           <table>
             <thead>
               <tr>
+                <th></th>
                 <th>Lead</th>
                 <th>Company</th>
                 <th>Phone</th>
+                <th>Course</th>
                 <th>Stage</th>
                 <th>Status</th>
                 <th>Owner</th>
@@ -226,6 +255,9 @@
             </thead>
             <tbody>
               <tr *ngFor="let lead of ui.visibleLeads()" (click)="ui.openLead(lead)" class="clickable">
+                <td (click)="$event.stopPropagation()">
+                  <input type="checkbox" [checked]="ui.leadChecked(lead.id)" (change)="ui.toggleLeadChecked(lead.id, $any($event.target).checked)" [attr.aria-label]="'Select ' + lead.title" />
+                </td>
                 <td>
                   <strong>{{ lead.title }}</strong>
                   <div class="muted">{{ lead.displayName || '—' }}</div>
@@ -233,13 +265,14 @@
                 </td>
                 <td>{{ lead.companyName || '—' }}</td>
                 <td>{{ lead.phone || '—' }}</td>
+                <td>{{ ui.courseOf(lead) || '—' }}</td>
                 <td>{{ ui.stageName(lead.stageId) }}</td>
                 <td><span class="badge">{{ lead.status }}</span></td>
                 <td>{{ lead.ownerUserId || 'Unassigned' }}</td>
                 <td><span [class]="ui.scoreBandClass(lead.scoreBand)">{{ lead.score }} — {{ lead.scoreBand || '—' }}</span></td>
               </tr>
               <tr *ngIf="!ui.visibleLeads().length">
-                <td colspan="7" class="empty">No leads match these filters.</td>
+                <td colspan="9" class="empty">No leads match these filters.</td>
               </tr>
             </tbody>
           </table>

@@ -1,0 +1,179 @@
+<section class="panel">
+      <h2>Integrations</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Connection</th>
+              <th>Status</th>
+              <th>Selected</th>
+              <th>Last 7 days</th>
+              <th>Failed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let card of ui.integrationCards" (click)="ui.selectedIntegration = card.provider">
+              <td>
+                <strong>{{ card.displayName }}</strong>
+                <div class="muted">{{ card.summary }}</div>
+              </td>
+              <td><span class="badge">{{ card.status }}</span></td>
+              <td>{{ card.selectedAssets }}</td>
+              <td>{{ card.leadsLast7Days }}</td>
+              <td>{{ card.failedCount }} <span class="muted" *ngIf="card.lastError">{{ card.lastError }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" *ngIf="ui.selectedIntegration === 'WEBSITE'">
+      <h2>Website form</h2>
+      <p class="hint">Posts to the existing capture link. A new form starts in test. Activate it when the page is ready.</p>
+      <form class="form" (ngSubmit)="ui.createWebForm()">
+        <label>Name * <input required [(ngModel)]="ui.formDraft.name" name="formName" placeholder="Admission enquiry" /></label>
+        <label>Default course <input [(ngModel)]="ui.formDraft.defaultCourse" name="formCourse" /></label>
+        <label>Campaign
+          <select [(ngModel)]="ui.formDraft.campaignId" name="formCampaign">
+            <option [ngValue]="null">None</option>
+            <option *ngFor="let c of ui.campaigns" [ngValue]="c.id">{{ c.name }}</option>
+          </select>
+        </label>
+        <div class="row wrap" *ngFor="let field of ui.formDraft.fields; let i = index">
+          <input [(ngModel)]="field.externalKey" [name]="'fieldKey' + i" placeholder="Field name on the form" />
+          <select [(ngModel)]="field.target" [name]="'fieldTarget' + i">
+            <option value="CONTACT_PHONE">Mobile</option>
+            <option value="CONTACT_EMAIL">Email</option>
+            <option value="CONTACT_NAME">Name</option>
+            <option value="LEAD_TITLE">Title</option>
+            <option value="COURSE">Course</option>
+            <option value="STORE_ONLY">Keep on the touch</option>
+          </select>
+        </div>
+        <button type="submit" class="btn primary" [disabled]="ui.busy">Save form</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Form</th>
+              <th>Status</th>
+              <th>Capture path</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let form of ui.webForms">
+              <td>{{ form.name }}</td>
+              <td><span class="badge">{{ form.status }}</span></td>
+              <td class="muted">{{ form.capturePath }}</td>
+              <td>
+                <button type="button" class="btn" *ngIf="form.status !== 'ACTIVE'" [disabled]="ui.busy" (click)="ui.activateWebForm(form)">
+                  Activate
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!ui.webForms.length">
+              <td colspan="4" class="empty">No website forms yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" *ngIf="ui.selectedIntegration === 'CSV'">
+      <h2>CSV import</h2>
+      <p class="hint">Upload, map columns, preview errors, then commit. A row that matches an existing mobile is skipped.</p>
+      <input type="file" accept=".csv,.txt,.xlsx" (change)="ui.onWizardFile($event)" />
+      <div class="row wrap">
+        <button type="button" class="btn" [disabled]="ui.busy || !ui.wizardFile" (click)="ui.previewWizard()">Preview</button>
+        <button type="button" class="btn primary" [disabled]="ui.busy || !ui.importPreview" (click)="ui.commitWizard()">Commit</button>
+      </div>
+      <div *ngIf="ui.importPreview as preview">
+        <p class="hint">{{ preview.totalRows }} rows</p>
+        <p class="flash err" *ngFor="let err of preview.errors">{{ err }}</p>
+        <div class="row wrap" *ngFor="let header of preview.headers">
+          <span>{{ header }}</span>
+          <select [(ngModel)]="ui.importColumnMap[header]" [name]="'map' + header">
+            <option value="title">Name</option>
+            <option value="displayName">Contact name</option>
+            <option value="phone">Mobile</option>
+            <option value="email">Email</option>
+            <option value="course">Course</option>
+            <option value="source">Source</option>
+            <option value="ignore">Ignore</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint" *ngIf="ui.wizardResult as r">{{ r.created }} created · {{ r.skipped }} skipped</p>
+    </section>
+
+    <section class="panel" *ngIf="ui.selectedIntegration === 'META'">
+      <h2>Facebook Lead Ads</h2>
+      <p class="hint">A selected Facebook Page creates an enquiry from a lead ad. This is not WhatsApp.</p>
+      <p class="hint">Live pages stay off until Meta approves the app. A test lead from Meta's tool can arrive after you select a page.</p>
+      <p class="flash err" *ngIf="ui.metaDesk?.lastError">{{ ui.metaDesk?.lastError }}</p>
+      <p class="hint" *ngIf="ui.metaDesk">{{ ui.metaDesk.notice }}</p>
+      <button type="button" class="btn primary" [disabled]="ui.busy" (click)="ui.connectFacebook()">
+        {{ ui.metaDesk?.status === 'ERROR' ? 'Reconnect' : 'Connect Facebook' }}
+      </button>
+      <div *ngIf="ui.metaDesk?.businesses?.length">
+        <h3>Businesses</h3>
+        <p class="hint" *ngFor="let business of ui.metaDesk?.businesses">{{ business.name }}</p>
+      </div>
+      <div *ngIf="ui.metaDesk?.pages?.length">
+        <h3>Pages</h3>
+        <div class="row wrap" *ngFor="let page of ui.metaDesk?.pages; let i = index">
+          <label><input type="checkbox" [(ngModel)]="page.selected" [name]="'metaPage' + i" /> {{ page.name }}</label>
+          <input type="number" [(ngModel)]="page.branchId" [name]="'metaPageBranch' + i" placeholder="Branch id" />
+        </div>
+      </div>
+      <div *ngIf="ui.metaDesk?.forms?.length">
+        <h3>Lead forms</h3>
+        <div class="row wrap" *ngFor="let form of ui.metaDesk?.forms; let i = index">
+          <label><input type="checkbox" [(ngModel)]="form.selected" [name]="'metaForm' + i" /> {{ form.name }}</label>
+          <input type="number" [(ngModel)]="form.branchId" [name]="'metaFormBranch' + i" placeholder="Branch id" />
+        </div>
+      </div>
+      <h3>Question map</h3>
+      <div class="row wrap" *ngFor="let field of ui.metaFields; let i = index">
+        <input [(ngModel)]="field.externalKey" [name]="'metaKey' + i" placeholder="Question name" />
+        <select [(ngModel)]="field.target" [name]="'metaTarget' + i">
+          <option value="CONTACT_PHONE">Mobile</option>
+          <option value="CONTACT_EMAIL">Email</option>
+          <option value="CONTACT_NAME">Name</option>
+          <option value="LEAD_TITLE">Title</option>
+          <option value="COURSE">Course</option>
+          <option value="STORE_ONLY">Keep on the touch</option>
+        </select>
+      </div>
+      <button type="button" class="btn" [disabled]="ui.busy || !ui.metaDesk || ui.metaDesk.status === 'DISCONNECTED'" (click)="ui.saveMetaSelection()">
+        Save page selection
+      </button>
+    </section>
+
+    <section class="panel" *ngIf="ui.selectedIntegration !== 'WEBSITE' && ui.selectedIntegration !== 'CSV' && ui.selectedIntegration !== 'META'">
+      <h2>{{ ui.selectedIntegration }}</h2>
+      <p class="hint">This connection is not set up. The test inject below is a sample post, not this provider.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Test inject</h2>
+      <p class="hint">Posts a sample enquiry. This is not the Facebook Lead Ads card.</p>
+      <select [(ngModel)]="ui.adapterProvider" name="adProv">
+        <option value="META">Meta</option>
+        <option value="GOOGLE">Google</option>
+        <option value="MISSED_CALL">Missed call</option>
+        <option value="CHATBOT">Chatbot</option>
+      </select>
+      <input [(ngModel)]="ui.adapterName" name="adName" placeholder="Name" />
+      <input [(ngModel)]="ui.adapterPhone" name="adPhone" placeholder="Phone" />
+      <button type="button" class="btn" (click)="ui.runAdapter()">Send sample</button>
+      <ul class="member-list">
+        <li *ngFor="let e of ui.adapterEvents">
+          <strong>{{ e['provider'] }}</strong>
+          <span class="badge">{{ e['status'] }}</span>
+          <span class="muted">lead {{ e['leadId'] || '—' }}</span>
+        </li>
+      </ul>
+    </section>
